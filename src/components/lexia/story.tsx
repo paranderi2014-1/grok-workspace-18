@@ -1,0 +1,192 @@
+import { useState, type FormEvent } from "react";
+import { Mail, MapPin, MessageCircle, Phone, Shield } from "lucide-react";
+import { QUOTES } from "@/lib/lexia-data";
+
+export function About() {
+  return (
+    <section id="about" className="section">
+      <div className="wrap">
+        <p className="eyebrow reveal">Acerca de</p>
+        <h2 className="display reveal reveal-d1">LexIA Paraguay</h2>
+        <p className="lede reveal reveal-d2">
+          Tecnología forense e inteligencia jurídica para operadores del derecho en la República del
+          Paraguay.
+        </p>
+        <div className="split">
+          <article className="panel reveal">
+            <p>
+              LexIA Paraguay reúne lo que un operador del derecho usa cada día: un asistente que
+              responde citando fuentes oficiales, una calculadora de plazos basada en el artículo 148
+              del Código Procesal Civil y en el calendario de feriados de la Corte Suprema de Justicia,
+              un visor de expedientes, un redactor con plantillas, una biblioteca de legislación vigente
+              y un diccionario jurídico.
+            </p>
+            <p>
+              Está pensada para abogados matriculados, escribanos, procuradores, docentes, estudiantes y
+              quien necesita una orientación inicial. Cada expediente y cada consulta es privado por
+              defecto: solo lo ve la cuenta que lo creó.
+            </p>
+            <p>
+              La plataforma es desarrollada y mantenida por el <strong>Abg. Cristhian Paranderi</strong>,
+              abogado matriculado ante la Excma. Corte Suprema de Justicia, con domicilio profesional en
+              Asunción. Cada función nace de un problema real del trabajo forense paraguayo.
+            </p>
+            <div className="pills">
+              <a className="pill" href="#apps">
+                Chat IA
+              </a>
+              <a className="pill" href="#plataforma">
+                Calculadora de plazos
+              </a>
+              <a className="pill" href="#plataforma">
+                Visor de expedientes
+              </a>
+              <a className="pill" href="#apps">
+                Redactor judicial
+              </a>
+            </div>
+            <a href="#contacto" className="btn btn-ink">
+              Contacto
+            </a>
+          </article>
+          <aside className="panel reveal reveal-d2">
+            <div className="shield-label">
+              <Shield size={16} />
+              Criterio profesional
+            </div>
+            <p style={{ marginTop: "0.9rem" }}>
+              LexIA Paraguay no reemplaza el criterio del abogado. Es una herramienta de apoyo para
+              consultar, organizar y redactar con más rapidez y precisión.
+            </p>
+            <ul className="list">
+              <li>Fuentes oficiales: BACN, CSJ y Poder Judicial.</li>
+              <li>Expedientes privados por defecto.</li>
+              <li>Revisión humana obligatoria de cada resultado.</li>
+            </ul>
+          </aside>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function Testimonials() {
+  return (
+    <section className="section" style={{ paddingTop: 0 }}>
+      <div className="wrap">
+        <p className="eyebrow reveal">Estudios</p>
+        <h2 className="display reveal reveal-d1">Voces de quien ya opera distinto</h2>
+        <div className="quotes">
+          {QUOTES.map((q, i) => (
+            <figure key={q.name} className={`quote reveal reveal-d${i + 1}`}>
+              <figcaption className="who">
+                <span className="avatar" aria-hidden="true">
+                  {q.initials}
+                </span>
+                <span>
+                  <strong>{q.name}</strong>
+                  <span className="sub">{q.role}</span>
+                </span>
+                <span className="rec">Recomendación</span>
+              </figcaption>
+              <q>{q.text}</q>
+            </figure>
+          ))}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function Contact() {
+  const [sent, setSent] = useState(false);
+
+  function onSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    const data = new FormData(e.currentTarget);
+    const nombre = String(data.get("nombre") ?? "").trim();
+    const estudio = String(data.get("estudio") ?? "").trim();
+    const email = String(data.get("email") ?? "").trim();
+    const mensaje = String(data.get("mensaje") ?? "").trim();
+    const text = `Hola, soy ${nombre} (${estudio}). Quiero una demo privada de LexIA Paraguay.\nEmail: ${email}\n${mensaje}`;
+    const url = `https://wa.me/595983649896?text=${encodeURIComponent(text)}`;
+    setSent(true);
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
+  return (
+    <section id="contacto" className="section">
+      <div className="wrap contact-grid">
+        <div className="reveal">
+          <p className="eyebrow">Contacto</p>
+          <h2 className="display">Hablemos del estudio</h2>
+          <p className="lede">Consultas sobre LexIA Paraguay, demos privadas y el marco de uso.</p>
+          <div className="contact-line">
+            <Phone size={18} />
+            <div>
+              <span>Responsable</span>
+              Abg. Cristhian Paranderi
+            </div>
+          </div>
+          <div className="contact-line">
+            <MessageCircle size={18} />
+            <div>
+              <span>WhatsApp</span>
+              <a href="https://wa.me/595983649896">+595 983 649 896</a>
+            </div>
+          </div>
+          <div className="contact-line">
+            <Mail size={18} />
+            <div>
+              <span>Email</span>
+              <a href="mailto:abgparanderi1@gmail.com">abgparanderi1@gmail.com</a>
+            </div>
+          </div>
+          <div className="contact-line">
+            <MapPin size={18} />
+            <div>
+              <span>Estudio</span>
+              Félix Trujillo, Barrio Zeballos Cué, Asunción
+            </div>
+          </div>
+          <p className="fine">Lunes a viernes, 07:00 a 20:00. Respuesta a la brevedad.</p>
+        </div>
+
+        <form className="panel form reveal reveal-d2" onSubmit={onSubmit}>
+          <div className="form-row">
+            <label>
+              <span className="meta">Nombre</span>
+              <input className="field" name="nombre" required autoComplete="name" style={{ marginTop: 6 }} />
+            </label>
+            <label>
+              <span className="meta">Estudio o cargo</span>
+              <input className="field" name="estudio" required style={{ marginTop: 6 }} />
+            </label>
+          </div>
+          <label>
+            <span className="meta">Email</span>
+            <input className="field" type="email" name="email" required autoComplete="email" style={{ marginTop: 6 }} />
+          </label>
+          <label>
+            <span className="meta">Qué necesita el estudio</span>
+            <textarea className="area" name="mensaje" required style={{ marginTop: 6 }} />
+          </label>
+          <button type="submit" className="btn btn-gold">
+            Solicitar demo privada
+          </button>
+          <a className="btn btn-wa" href="https://wa.me/595983649896" target="_blank" rel="noreferrer">
+            <MessageCircle size={18} />
+            Escribir por WhatsApp
+          </a>
+          {sent ? (
+            <p className="fine" role="status">
+              Se abrió WhatsApp con su solicitud. Si el navegador lo bloqueó, use el botón verde.
+            </p>
+          ) : (
+            <p className="fine">La solicitud se envía por WhatsApp al responsable de la plataforma.</p>
+          )}
+        </form>
+      </div>
+    </section>
+  );
+}

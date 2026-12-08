@@ -1,0 +1,1668 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LexIA Paraguay · Inteligencia Jurídica</title>
+<meta name="description" content="LexIAParaguay — Tecnología forense e inteligencia jurídica para operadores del derecho en la República del Paraguay.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  /* Dark theme (default) */
+  --bg: #050b14;
+  --bg-elevated: #0a1420;
+  --surface: #0f1c2e;
+  --surface-2: #152238;
+  --border: rgba(255,255,255,0.08);
+  --border-strong: rgba(255,255,255,0.12);
+  --text: #e8eef6;
+  --text-muted: #8b9cb3;
+  --text-soft: #a8b8cc;
+  --ink: #0B3D5C;
+  --accent: #0F766E;
+  --accent-hover: #14a396;
+  --gold: #D4AF37;
+  --gold-soft: #F4D98B;
+  --purple: #7B6CF6;
+  --navy: #4D8EFF;
+  --copper: #B87333;
+  --glass: rgba(255,255,255,0.04);
+  --glass-strong: rgba(255,255,255,0.07);
+  --shadow: 0 20px 50px rgba(0,0,0,0.4);
+  --radius: 20px;
+  --radius-lg: 28px;
+  --radius-xl: 36px;
+}
+
+[data-theme="light"] {
+  --bg: #F6F3EC;
+  --bg-elevated: #FFFCF7;
+  --surface: #ffffff;
+  --surface-2: #f8f5ef;
+  --border: rgba(11,61,92,0.08);
+  --border-strong: rgba(11,61,92,0.14);
+  --text: #0B3D5C;
+  --text-muted: #5a6f82;
+  --text-soft: #3d5266;
+  --glass: rgba(11,61,92,0.03);
+  --glass-strong: rgba(11,61,92,0.06);
+  --shadow: 0 20px 50px rgba(11,61,92,0.08);
+}
+
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  font-family: 'Manrope', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  overflow-x: hidden;
+  line-height: 1.6;
+  transition: background 0.35s ease, color 0.35s ease;
+}
+
+/* Background orbs */
+.bg {
+  position: fixed;
+  inset: 0;
+  z-index: -2;
+  background:
+    radial-gradient(circle at 15% 15%, rgba(15,118,110,0.14), transparent 28%),
+    radial-gradient(circle at 85% 25%, rgba(123,108,246,0.12), transparent 26%),
+    radial-gradient(circle at 50% 85%, rgba(77,142,255,0.10), transparent 32%);
+  filter: blur(90px);
+  pointer-events: none;
+}
+
+[data-theme="light"] .bg {
+  background:
+    radial-gradient(circle at 15% 15%, rgba(15,118,110,0.08), transparent 28%),
+    radial-gradient(circle at 85% 25%, rgba(123,108,246,0.06), transparent 26%),
+    radial-gradient(circle at 50% 85%, rgba(77,142,255,0.06), transparent 32%);
+}
+
+/* NAV */
+nav {
+  position: fixed;
+  top: 0;
+  width: 100%;
+  z-index: 1000;
+  backdrop-filter: blur(20px) saturate(1.4);
+  background: color-mix(in srgb, var(--bg) 72%, transparent);
+  border-bottom: 1px solid var(--border);
+  transition: background 0.35s ease, border-color 0.35s ease;
+}
+
+.nav {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 14px 28px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: var(--text);
+}
+
+.logo-icon {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  background: linear-gradient(145deg, var(--ink), #0a2d45);
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(255,255,255,0.12);
+  flex-shrink: 0;
+}
+
+.logo-icon svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: #e8eef6;
+  stroke-width: 1.6;
+}
+
+.logo-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.15;
+}
+
+.logo-text strong {
+  font-size: 1.05rem;
+  font-weight: 800;
+  letter-spacing: 0.4px;
+}
+
+.logo-text span {
+  font-size: 0.68rem;
+  font-weight: 500;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.theme-btn {
+  width: 42px;
+  height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--border-strong);
+  background: var(--glass-strong);
+  color: var(--text);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.theme-btn:hover {
+  background: var(--glass);
+  transform: scale(1.05);
+}
+
+.theme-btn svg {
+  width: 18px;
+  height: 18px;
+}
+
+.demo-btn {
+  padding: 11px 22px;
+  border-radius: 40px;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.9rem;
+  color: #0a0a0a;
+  background: linear-gradient(135deg, var(--gold), var(--gold-soft));
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+  white-space: nowrap;
+}
+
+.demo-btn:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 8px 24px rgba(212,175,55,0.35);
+}
+
+/* HERO */
+.hero {
+  min-height: 100vh;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  padding: 130px 24px 80px;
+}
+
+.hero-content {
+  max-width: 960px;
+}
+
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 18px;
+  border-radius: 50px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(20px);
+  margin-bottom: 28px;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-soft);
+}
+
+.badge::before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--accent);
+}
+
+.hero h1 {
+  font-size: clamp(2.4rem, 6vw, 4.4rem);
+  line-height: 1.12;
+  margin-bottom: 22px;
+  font-weight: 800;
+  letter-spacing: -0.5px;
+}
+
+.gradient {
+  background: linear-gradient(105deg, var(--gold) 0%, #ffffff 45%, var(--purple) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+[data-theme="light"] .gradient {
+  background: linear-gradient(105deg, #b8941f 0%, var(--ink) 45%, var(--purple) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  background-clip: text;
+}
+
+.hero p {
+  font-size: 1.2rem;
+  max-width: 720px;
+  margin: 0 auto;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+.buttons {
+  display: flex;
+  justify-content: center;
+  gap: 14px;
+  margin-top: 42px;
+  flex-wrap: wrap;
+}
+
+.btn {
+  padding: 15px 30px;
+  border-radius: 50px;
+  text-decoration: none;
+  font-weight: 700;
+  font-size: 0.95rem;
+  transition: all 0.3s ease;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.primary {
+  background: linear-gradient(135deg, var(--gold), var(--gold-soft));
+  color: #0a0a0a;
+}
+
+.primary:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 30px rgba(212,175,55,0.35);
+}
+
+.secondary {
+  border: 1px solid var(--border-strong);
+  background: var(--glass);
+  color: var(--text);
+  backdrop-filter: blur(20px);
+}
+
+.secondary:hover {
+  transform: translateY(-4px);
+  background: var(--glass-strong);
+  border-color: var(--accent);
+}
+
+/* DASHBOARD */
+.dashboard {
+  max-width: 1180px;
+  margin: -60px auto 0;
+  padding: 0 20px;
+  position: relative;
+  z-index: 2;
+}
+
+.panel {
+  background: var(--surface);
+  backdrop-filter: blur(30px);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 28px;
+  box-shadow: var(--shadow);
+  transition: background 0.35s ease, border-color 0.35s ease;
+}
+
+.grid-dashboard {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 16px;
+}
+
+.widget {
+  padding: 22px 20px;
+  border-radius: 18px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  transition: transform 0.25s ease;
+}
+
+.widget:hover {
+  transform: translateY(-3px);
+}
+
+.widget h3 {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+}
+
+.widget strong {
+  font-size: 1.85rem;
+  font-weight: 800;
+  color: var(--text);
+}
+
+/* STATS */
+.stats {
+  padding: 100px 8%;
+}
+
+.stats-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 20px;
+  max-width: 1180px;
+  margin: 0 auto;
+}
+
+.stat {
+  text-align: center;
+  padding: 32px 20px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  transition: transform 0.3s ease, border-color 0.3s ease;
+}
+
+.stat:hover {
+  transform: translateY(-4px);
+  border-color: var(--accent);
+}
+
+.stat h2 {
+  font-size: 2.6rem;
+  color: var(--gold);
+  font-weight: 800;
+  margin-bottom: 6px;
+}
+
+.stat p {
+  color: var(--text-muted);
+  font-size: 0.95rem;
+  font-weight: 500;
+}
+
+/* SECTIONS */
+.section {
+  padding: 100px 8%;
+  max-width: 1280px;
+  margin: 0 auto;
+}
+
+.title {
+  font-size: clamp(1.9rem, 4vw, 2.8rem);
+  text-align: center;
+  margin-bottom: 14px;
+  font-weight: 800;
+  letter-spacing: -0.3px;
+}
+
+.subtitle {
+  color: var(--text-muted);
+  max-width: 640px;
+  margin: 0 auto 60px;
+  text-align: center;
+  font-size: 1.05rem;
+}
+
+/* FEATURE CARDS */
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 22px;
+}
+
+.card {
+  padding: 28px 26px;
+  border-radius: var(--radius-lg);
+  backdrop-filter: blur(20px);
+  transition: all 0.35s ease;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+}
+
+.card:hover {
+  transform: translateY(-8px);
+  box-shadow: var(--shadow);
+}
+
+.card h3 {
+  font-size: 1.35rem;
+  margin-bottom: 6px;
+  font-weight: 800;
+}
+
+.card h4 {
+  margin-bottom: 12px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.card p {
+  color: var(--text-soft);
+  font-size: 0.95rem;
+  line-height: 1.55;
+}
+
+.gold {
+  background: color-mix(in srgb, var(--gold) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--gold) 28%, transparent);
+}
+.gold h3 { color: var(--gold); }
+
+.navy {
+  background: color-mix(in srgb, var(--navy) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--navy) 28%, transparent);
+}
+.navy h3 { color: var(--navy); }
+
+.black {
+  background: var(--surface);
+  border-color: color-mix(in srgb, #2563EB 28%, transparent);
+}
+.black h3 { color: #5b8def; }
+
+.platinum {
+  background: var(--surface);
+  border-color: var(--border-strong);
+}
+.platinum h3 { color: var(--text); }
+
+.purple {
+  background: color-mix(in srgb, var(--purple) 10%, var(--surface));
+  border-color: color-mix(in srgb, var(--purple) 28%, transparent);
+}
+.purple h3 { color: #9F7AEA; }
+
+.copper {
+  background: color-mix(in srgb, var(--copper) 8%, var(--surface));
+  border-color: color-mix(in srgb, var(--copper) 30%, transparent);
+}
+.copper h3 { color: var(--copper); }
+
+/* ABOUT */
+.about-grid {
+  display: grid;
+  grid-template-columns: 1.1fr 0.9fr;
+  gap: 28px;
+  align-items: start;
+}
+
+@media (max-width: 900px) {
+  .about-grid { grid-template-columns: 1fr; }
+}
+
+.about-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 32px 28px;
+  transition: background 0.35s ease, border-color 0.35s ease;
+}
+
+.about-card h2 {
+  font-size: 1.6rem;
+  font-weight: 800;
+  margin-bottom: 16px;
+}
+
+.about-card p {
+  color: var(--text-soft);
+  margin-bottom: 16px;
+  font-size: 0.98rem;
+}
+
+.feature-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 22px 0 26px;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 9px 16px;
+  border-radius: 40px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--text-soft);
+  text-decoration: none;
+  transition: all 0.25s ease;
+}
+
+.pill:hover {
+  border-color: var(--accent);
+  color: var(--text);
+  background: var(--glass-strong);
+}
+
+.contact-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 13px 26px;
+  border-radius: 50px;
+  background: var(--text);
+  color: var(--bg);
+  font-weight: 700;
+  text-decoration: none;
+  font-size: 0.95rem;
+  transition: transform 0.25s ease, opacity 0.25s ease;
+}
+
+.contact-btn:hover {
+  transform: translateY(-2px);
+  opacity: 0.9;
+}
+
+.criterion {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 28px 26px;
+}
+
+.criterion-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--accent);
+}
+
+.criterion-header svg {
+  width: 18px;
+  height: 18px;
+}
+
+.criterion p {
+  color: var(--text-soft);
+  font-size: 0.95rem;
+  margin-bottom: 18px;
+}
+
+.criterion ul {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.criterion li {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 0.9rem;
+  color: var(--text-muted);
+}
+
+.criterion li::before {
+  content: "•";
+  color: var(--accent);
+  font-weight: 800;
+  flex-shrink: 0;
+}
+
+/* LEGAL */
+.legal-hero {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 40px 36px;
+  margin-bottom: 28px;
+  position: relative;
+  overflow: hidden;
+}
+
+.legal-hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(15,118,110,0.08), transparent 50%);
+  pointer-events: none;
+}
+
+.legal-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 40px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: 18px;
+}
+
+.legal-hero h2 {
+  font-size: clamp(1.6rem, 3.5vw, 2.2rem);
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+
+.legal-hero p {
+  color: var(--text-muted);
+  max-width: 560px;
+  font-size: 0.98rem;
+}
+
+.legal-meta {
+  margin-top: 18px;
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 600;
+  letter-spacing: 0.4px;
+}
+
+.legal-titular {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 28px 26px;
+  margin-bottom: 28px;
+}
+
+.legal-titular h3 {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.legal-titular .name {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin-bottom: 12px;
+}
+
+.legal-titular .meta {
+  color: var(--text-muted);
+  font-size: 0.9rem;
+  margin-bottom: 14px;
+}
+
+.legal-titular .contact-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font-size: 0.92rem;
+  color: var(--text-soft);
+}
+
+.legal-titular .contact-lines a {
+  color: var(--navy);
+  text-decoration: none;
+}
+
+.legal-titular .contact-lines a:hover {
+  text-decoration: underline;
+}
+
+.toc {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 26px 24px;
+  margin-bottom: 36px;
+}
+
+.toc h3 {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 16px;
+}
+
+.toc ol {
+  list-style: none;
+  counter-reset: toc;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.toc li {
+  counter-increment: toc;
+  font-size: 0.95rem;
+  color: var(--text-soft);
+}
+
+.toc li a {
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.2s ease;
+}
+
+.toc li a:hover {
+  color: var(--accent);
+}
+
+.toc li::before {
+  content: counter(toc, upper-roman) ". ";
+  font-weight: 700;
+  color: var(--accent);
+  margin-right: 4px;
+}
+
+.legal-section {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: 32px 28px;
+  margin-bottom: 22px;
+  scroll-margin-top: 90px;
+}
+
+.legal-section h3 {
+  font-size: 1.25rem;
+  font-weight: 800;
+  margin-bottom: 16px;
+  color: var(--text);
+}
+
+.legal-section h4 {
+  font-size: 1.02rem;
+  font-weight: 700;
+  margin: 22px 0 10px;
+  color: var(--text);
+}
+
+.legal-section p {
+  color: var(--text-soft);
+  font-size: 0.95rem;
+  margin-bottom: 12px;
+  line-height: 1.65;
+}
+
+.legal-section ul, .legal-section ol {
+  margin: 10px 0 14px 18px;
+  color: var(--text-soft);
+  font-size: 0.95rem;
+  line-height: 1.65;
+}
+
+.legal-section li {
+  margin-bottom: 6px;
+}
+
+.legal-section strong {
+  color: var(--text);
+  font-weight: 700;
+}
+
+/* CONTACT */
+.contact-section {
+  padding: 80px 8% 100px;
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+.contact-box {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-xl);
+  padding: 40px 32px;
+  text-align: left;
+}
+
+.contact-box .label {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 40px;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 18px;
+}
+
+.contact-box h2 {
+  font-size: 2rem;
+  font-weight: 800;
+  margin-bottom: 10px;
+}
+
+.contact-box > p {
+  color: var(--text-muted);
+  margin-bottom: 28px;
+  font-size: 1rem;
+}
+
+.contact-list {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.contact-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.contact-item .icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--glass);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.contact-item .icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.contact-item .info span {
+  display: block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.9px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+  margin-bottom: 2px;
+}
+
+.contact-item .info strong,
+.contact-item .info a {
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--text);
+  text-decoration: none;
+}
+
+.contact-item .info a:hover {
+  color: var(--accent);
+}
+
+.wa-cta {
+  margin-top: 36px;
+  background: linear-gradient(160deg, #0a1a12, #0d2818);
+  border-radius: var(--radius-lg);
+  padding: 32px 28px;
+  text-align: center;
+  border: 1px solid rgba(37,211,102,0.2);
+  position: relative;
+  overflow: hidden;
+}
+
+[data-theme="light"] .wa-cta {
+  background: linear-gradient(160deg, #e8f8ef, #d4f0e0);
+  border-color: rgba(37,211,102,0.25);
+}
+
+.wa-cta h3 {
+  font-size: 1.35rem;
+  font-weight: 800;
+  margin-bottom: 8px;
+  color: #fff;
+}
+
+[data-theme="light"] .wa-cta h3 {
+  color: #0a2e1a;
+}
+
+.wa-cta p {
+  color: rgba(255,255,255,0.75);
+  font-size: 0.95rem;
+  margin-bottom: 22px;
+}
+
+[data-theme="light"] .wa-cta p {
+  color: #2a5a3e;
+}
+
+.wa-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 32px;
+  border-radius: 50px;
+  background: #25D366;
+  color: #fff;
+  font-weight: 700;
+  text-decoration: none;
+  font-size: 1rem;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.wa-btn:hover {
+  transform: translateY(-3px);
+  box-shadow: 0 10px 28px rgba(37,211,102,0.4);
+}
+
+.wa-btn svg {
+  width: 20px;
+  height: 20px;
+}
+
+.wa-number {
+  margin-top: 14px;
+  font-size: 0.9rem;
+  color: rgba(255,255,255,0.6);
+}
+
+[data-theme="light"] .wa-number {
+  color: #3a6b4e;
+}
+
+/* CTA */
+.cta {
+  padding: 80px 8% 100px;
+  text-align: center;
+}
+
+.cta-box {
+  max-width: 800px;
+  margin: 0 auto;
+  background: var(--surface);
+  backdrop-filter: blur(30px);
+  padding: 56px 40px;
+  border-radius: var(--radius-xl);
+  border: 1px solid var(--border);
+}
+
+.cta h2 {
+  font-size: clamp(1.7rem, 3.5vw, 2.5rem);
+  margin-bottom: 14px;
+  font-weight: 800;
+}
+
+.cta p {
+  color: var(--text-muted);
+  margin-bottom: 32px;
+  font-size: 1.05rem;
+}
+
+/* FOOTER */
+footer {
+  padding: 40px 24px 50px;
+  text-align: center;
+  color: var(--text-muted);
+  font-size: 0.88rem;
+  border-top: 1px solid var(--border);
+}
+
+footer .links {
+  display: flex;
+  justify-content: center;
+  gap: 20px;
+  flex-wrap: wrap;
+  margin-bottom: 16px;
+}
+
+footer a {
+  color: var(--text-soft);
+  text-decoration: none;
+  font-weight: 500;
+}
+
+footer a:hover {
+  color: var(--accent);
+}
+
+/* REVEAL */
+.reveal {
+  opacity: 0;
+  transform: translateY(36px);
+  transition: opacity 0.9s ease, transform 0.9s ease;
+}
+
+.reveal.active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+  .nav {
+    padding: 12px 16px;
+  }
+  .logo-text span {
+    display: none;
+  }
+  .hero {
+    padding: 110px 18px 60px;
+  }
+  .hero h1 {
+    font-size: 2.2rem;
+  }
+  .hero p {
+    font-size: 1.05rem;
+  }
+  .section, .stats, .cta, .contact-section {
+    padding-left: 18px;
+    padding-right: 18px;
+  }
+  .legal-hero, .legal-section, .about-card, .contact-box {
+    padding: 24px 18px;
+  }
+  .cta-box {
+    padding: 40px 22px;
+  }
+}
+</style>
+</head>
+<body>
+
+<div class="bg"></div>
+
+<!-- NAV -->
+<nav>
+  <div class="nav">
+    <a href="#" class="logo">
+      <div class="logo-icon">
+        <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v18"/>
+          <path d="M5 8h14"/>
+          <path d="M5 8c0 2.5 1.5 4 3.5 4S12 10.5 12 8"/>
+          <path d="M19 8c0 2.5-1.5 4-3.5 4S12 10.5 12 8"/>
+          <path d="M8 20h8"/>
+          <circle cx="12" cy="3" r="1.2" fill="currentColor" stroke="none"/>
+        </svg>
+      </div>
+      <div class="logo-text">
+        <strong>LEXIA PY</strong>
+        <span>Inteligencia Jurídica</span>
+      </div>
+    </a>
+
+    <div class="nav-actions">
+      <button class="theme-btn" id="themeToggle" aria-label="Cambiar tema" title="Modo claro / oscuro">
+        <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="12" cy="12" r="4"/>
+          <path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/>
+        </svg>
+        <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" style="display:none">
+          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+        </svg>
+      </button>
+      <a href="#contacto" class="demo-btn">Contacto</a>
+    </div>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section class="hero">
+  <div class="hero-content">
+    <div class="badge">Tecnología Jurídica Premium</div>
+    <h1>
+      El <span class="gradient">Ecosistema LegalTech</span><br>
+      más completo para abogados y estudios jurídicos del Paraguay
+    </h1>
+    <p>
+      Automatización, inteligencia artificial, gestión documental,
+      expedientes, contratos y productividad jurídica en una sola plataforma.
+    </p>
+    <div class="buttons">
+      <a href="#contacto" class="btn primary">Solicitar Demo</a>
+      <a href="#apps" class="btn secondary">Ver Aplicaciones</a>
+    </div>
+  </div>
+</section>
+
+<!-- DASHBOARD -->
+<section class="dashboard reveal">
+  <div class="panel">
+    <div class="grid-dashboard">
+      <div class="widget">
+        <h3>Expedientes Activos</h3>
+        <strong>1.248</strong>
+      </div>
+      <div class="widget">
+        <h3>Documentos IA</h3>
+        <strong>8.521</strong>
+      </div>
+      <div class="widget">
+        <h3>Alertas Legales</h3>
+        <strong>84</strong>
+      </div>
+      <div class="widget">
+        <h3>Productividad</h3>
+        <strong>+98%</strong>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- STATS -->
+<section class="stats reveal">
+  <div class="stats-grid">
+    <div class="stat">
+      <h2 data-target="10000">0</h2>
+      <p>Documentos Generados</p>
+    </div>
+    <div class="stat">
+      <h2 data-target="98">0</h2>
+      <p>% Ahorro de Tiempo</p>
+    </div>
+    <div class="stat">
+      <h2 data-target="24">0</h2>
+      <p>IA Disponible</p>
+    </div>
+    <div class="stat">
+      <h2 data-target="100">0</h2>
+      <p>% Seguridad</p>
+    </div>
+  </div>
+</section>
+
+<!-- APPS -->
+<section id="apps" class="section reveal">
+  <h2 class="title">Nuestras Aplicaciones</h2>
+  <p class="subtitle">
+    Una suite de soluciones diseñadas para transformar la práctica jurídica mediante inteligencia artificial y automatización.
+  </p>
+  <div class="cards">
+    <div class="card gold">
+      <h3>Corporate Gold</h3>
+      <h4>IA Jurídica</h4>
+      <p>Investigación jurídica avanzada, análisis normativo y generación documental.</p>
+    </div>
+    <div class="card navy">
+      <h3>Navy Executive</h3>
+      <h4>Gestión de Expedientes</h4>
+      <p>Seguimiento integral de procesos judiciales y administrativos.</p>
+    </div>
+    <div class="card black">
+      <h3>Midnight Black</h3>
+      <h4>Contratos Inteligentes</h4>
+      <p>Automatización y gestión integral del ciclo contractual.</p>
+    </div>
+    <div class="card platinum">
+      <h3>Platinum White</h3>
+      <h4>CRM Jurídico</h4>
+      <p>Administración premium de clientes y oportunidades.</p>
+    </div>
+    <div class="card purple">
+      <h3>Royal Purple Tech</h3>
+      <h4>IA Generativa</h4>
+      <p>Redacción inteligente de escritos, informes y documentos.</p>
+    </div>
+    <div class="card copper">
+      <h3>Black & Copper</h3>
+      <h4>Dashboard Ejecutivo</h4>
+      <p>KPIs, indicadores y métricas estratégicas para estudios jurídicos.</p>
+    </div>
+  </div>
+</section>
+
+<!-- ABOUT -->
+<section id="about" class="section reveal">
+  <h2 class="title">Acerca de LexIAParaguay</h2>
+  <p class="subtitle">
+    Tecnología forense e inteligencia jurídica para operadores del derecho en la República del Paraguay.
+  </p>
+
+  <div class="about-grid">
+    <div class="about-card">
+      <p>
+        LexIAParaguay es una plataforma de asistencia jurídica para la República del Paraguay. Reúne en un solo lugar las herramientas que un operador del derecho usa todos los días: un asistente legal con inteligencia artificial que responde citando fuentes oficiales, una calculadora de plazos procesales basada en el artículo 148 del Código Procesal Civil y en el calendario de feriados de la Corte Suprema de Justicia, un visor y analizador de expedientes, un redactor judicial con plantillas, una biblioteca de legislación vigente y un diccionario jurídico.
+      </p>
+      <p>
+        Está pensada para abogados matriculados, escribanos, procuradores, docentes, estudiantes de derecho y ciudadanos que necesitan una orientación inicial sobre su situación. Cada expediente y cada consulta es privado por defecto: solo lo ve la cuenta que lo creó, y se comparte únicamente con autorización expresa de su titular.
+      </p>
+      <p>
+        La plataforma es desarrollada y mantenida por el <strong>Abg. Cristhian Paranderi</strong>, abogado matriculado ante la Excma. Corte Suprema de Justicia, con domicilio profesional en Asunción, Paraguay. Su dirección técnica combina el ejercicio profesional y el desarrollo de software: cada función nace de un problema real del trabajo forense paraguayo y se valida antes de publicarse.
+      </p>
+
+      <div class="feature-pills">
+        <a href="#" class="pill">Chat IA</a>
+        <a href="#" class="pill">Calculadora de plazos</a>
+        <a href="#" class="pill">Análisis y visor de expedientes</a>
+        <a href="#" class="pill">Redactor judicial</a>
+      </div>
+
+      <a href="#contacto" class="contact-btn">Contacto</a>
+    </div>
+
+    <div class="criterion">
+      <div class="criterion-header">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+        Criterio Profesional
+      </div>
+      <p>
+        LexIAParaguay no reemplaza el criterio profesional del abogado. Es una herramienta de apoyo para consultar, organizar y redactar con mayor rapidez y precisión.
+      </p>
+      <ul>
+        <li>Fuentes oficiales: BACN, CSJ y Poder Judicial.</li>
+        <li>Expedientes privados por defecto.</li>
+        <li>Revisión humana obligatoria de cada resultado.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<!-- LEGAL FRAMEWORK -->
+<section id="marco-legal" class="section reveal">
+  <div class="legal-hero">
+    <div class="legal-badge">
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5">
+        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+      </svg>
+      Marco Legal Integral
+    </div>
+    <h2>Marco Legal Integral de LexIAParaguay</h2>
+    <p>Política de Privacidad, Aviso Legal de Inteligencia Artificial y Términos y Condiciones de Uso.</p>
+    <div class="legal-meta">ÚLTIMA ACTUALIZACIÓN: 3 DE DICIEMBRE DE 2026</div>
+  </div>
+
+  <div class="legal-titular">
+    <h3>Titular y responsable</h3>
+    <div class="name">Abg. Cristhian Paranderi</div>
+    <div class="meta">C.I. 4.556.546 · RUC 4556546-5</div>
+    <div class="contact-lines">
+      <div>Félix Trujillo, Barrio Zeballos Cué, Asunción, República del Paraguay</div>
+      <div><a href="mailto:abgparanderi1@gmail.com">abgparanderi1@gmail.com</a></div>
+      <div><a href="https://wa.me/595983649896">+595 983 649 896</a></div>
+    </div>
+  </div>
+
+  <div class="toc">
+    <h3>Contenido</h3>
+    <ol>
+      <li><a href="#legal-i">Identificación del titular y responsable</a></li>
+      <li><a href="#legal-ii">Política de Privacidad y Protección de Datos</a></li>
+      <li><a href="#legal-iii">Aviso Legal y Descargo de Responsabilidad de IA</a></li>
+      <li><a href="#legal-iv">Términos y Condiciones de Uso</a></li>
+      <li><a href="#legal-v">Textos de aceptación en la interfaz</a></li>
+    </ol>
+  </div>
+
+  <!-- I -->
+  <div class="legal-section" id="legal-i">
+    <h3>I. Identificación del titular y responsable</h3>
+    <p>
+      La aplicación y plataforma web LexIAParaguay, accesible a través del dominio www.lexiapy.com y de la dirección https://asistente-juridico-paraguayo-lexiapy.base44.app/, es titularidad y responsabilidad de:
+    </p>
+    <ul>
+      <li><strong>Titular / Responsable:</strong> Abg. Cristhian Paranderi</li>
+      <li><strong>Cédula de Identidad Civil (C.I.):</strong> 4.556.546</li>
+      <li><strong>RUC:</strong> 4556546-5</li>
+      <li><strong>Domicilio:</strong> Félix Trujillo, Barrio Zeballos Cué, Asunción, República del Paraguay</li>
+      <li><strong>Teléfono / WhatsApp:</strong> +595 983 649 896</li>
+      <li><strong>Correo electrónico de contacto:</strong> abgparanderi1@gmail.com</li>
+    </ul>
+    <p>
+      El registro, acceso o utilización de LexIAParaguay atribuye la condición de Usuario e implica la lectura, comprensión y aceptación plena y sin reservas de todas las disposiciones contenidas en el presente documento. Si el Usuario no estuviera de acuerdo con alguno de estos términos, deberá abstenerse de acceder o utilizar la Plataforma.
+    </p>
+  </div>
+
+  <!-- II -->
+  <div class="legal-section" id="legal-ii">
+    <h3>II. Política de Privacidad y Protección de Datos</h3>
+
+    <h4>Objeto y alcance</h4>
+    <p>
+      La presente Política de Privacidad regula la recopilación, el almacenamiento, el uso, el procesamiento y la protección de los datos personales e información ingresada por los usuarios (profesionales del derecho, escribanos, estudiantes de derecho y operadores jurídicos) al utilizar los servicios de asistencia jurídica mediante inteligencia artificial de LexIAParaguay (en adelante, la Plataforma).
+    </p>
+
+    <h4>Datos que recopilamos</h4>
+    <p>Para la prestación de los servicios de LegalTech, LexIAParaguay puede recopilar las siguientes categorías de datos:</p>
+    <ul>
+      <li><strong>a) Datos de registro y cuenta:</strong> nombre y apellido, dirección de correo electrónico, número de teléfono, matrícula profesional (en caso de ser solicitada), credenciales de acceso (contraseñas cifradas) y datos de facturación (nombre o razón social, RUC o Cédula de Identidad).</li>
+      <li><strong>b) Datos técnicos y de navegación:</strong> dirección IP, tipo de dispositivo, sistema operativo, navegador utilizado, registros de actividad (logs), fecha y hora de acceso e identificadores de sesión necesarios para el funcionamiento seguro de la aplicación.</li>
+      <li><strong>c) Consultas, prompts y documentos cargados por el Usuario:</strong> textos, borradores de escritos judiciales, contratos, consultas jurídicas y archivos que el Usuario introduce en la Plataforma para ser procesados por las herramientas de inteligencia artificial.</li>
+    </ul>
+
+    <h4>Secreto profesional y confidencialidad de la información jurídica</h4>
+    <p>Reconociendo la especial sensibilidad de la actividad jurídica y el deber de secreto profesional en la República del Paraguay:</p>
+    <ul>
+      <li><strong>Propiedad de los datos:</strong> el Usuario conserva en todo momento la titularidad y propiedad intelectual exclusiva sobre los documentos, hechos y textos que ingresa en la Plataforma, así como sobre los resultados generados a partir de ellos.</li>
+      <li><strong>Confidencialidad y no entrenamiento público:</strong> los textos, expedientes y consultas privadas ingresadas por el Usuario no serán utilizados para entrenar modelos públicos de inteligencia artificial ni serán divulgados o comercializados a terceros.</li>
+      <li><strong>Deber de anonimización:</strong> en cumplimiento del secreto profesional y las normas procesales vigentes, el Usuario se compromete a anonimizar o suprimir datos personales identificatorios, datos sensibles (salud, filiación, antecedentes penales, situación de niños, niñas y adolescentes) o secretos comerciales de terceros antes de ingresar documentos o casos reales en la Plataforma.</li>
+    </ul>
+
+    <h4>Uso de inteligencia artificial y procesamiento automatizado</h4>
+    <p>
+      LexIAParaguay integra modelos de lenguaje de gran escala (LLM) e inteligencia artificial generativa para asistir en el análisis de textos, redacción preliminar de escritos jurídicos y síntesis normativa o doctrinaria:
+    </p>
+    <ul>
+      <li><strong>Naturaleza probabilística:</strong> las respuestas se generan de manera automatizada mediante algoritmos estadísticos y procesamiento de lenguaje natural a partir de las instrucciones (prompts) y documentos suministrados por el Usuario.</li>
+      <li><strong>Flujo de procesamiento y APIs:</strong> el contenido ingresado por el Usuario se transmite de forma cifrada a través de interfaces de programación (APIs) hacia proveedores especializados de infraestructura de IA, quienes procesan la solicitud en tiempo real únicamente para devolver la respuesta y están contractualmente obligados a no incorporar dichos datos al entrenamiento de sus modelos fundacionales.</li>
+      <li><strong>Supervisión humana obligatoria:</strong> LexIAParaguay no adopta decisiones automatizadas con efectos jurídicos ni sustituye el criterio del profesional del derecho. Todo resultado requiere revisión y validación humana obligatoria por parte del Usuario.</li>
+    </ul>
+
+    <h4>Finalidad del tratamiento de los datos</h4>
+    <p>Los datos personales recopilados serán tratados exclusivamente para:</p>
+    <ul>
+      <li>Proveer, operar y mantener las funcionalidades de asistencia jurídica de LexIAParaguay.</li>
+      <li>Gestionar el alta, autenticación, soporte técnico y atención al cliente de los usuarios registrados.</li>
+      <li>Procesar pagos, emitir comprobantes legales conforme a las disposiciones tributarias de la Dirección Nacional de Ingresos Tributarios (DNIT) y administrar suscripciones.</li>
+      <li>Mejorar el rendimiento, la estabilidad y la seguridad de la Plataforma, previniendo usos indebidos, fraudes o accesos no autorizados.</li>
+      <li>Enviar comunicaciones operativas, actualizaciones del servicio o notificaciones vinculadas a la cuenta del Usuario.</li>
+    </ul>
+
+    <h4>Base legal del tratamiento</h4>
+    <p>
+      El tratamiento se fundamenta en el consentimiento libre, expreso e informado del Usuario otorgado al aceptar este documento; en la ejecución de la relación contractual derivada de la prestación del servicio digital; y en el cumplimiento de las obligaciones legales vigentes en la República del Paraguay (incluyendo los artículos 33 y 135 de la Constitución Nacional sobre intimidad y Hábeas Data, y la Ley N.° 6534/2020 en lo pertinente).
+    </p>
+
+    <h4>Proveedores tecnológicos y transferencia internacional de datos</h4>
+    <p>
+      Para su operación, LexIAParaguay utiliza infraestructura tecnológica de terceros de reconocido prestigio (incluyendo entornos de alojamiento en la nube como Base44 y proveedores de modelos de inteligencia artificial). Dichos proveedores actúan bajo estrictos acuerdos de confidencialidad y seguridad de la información. Al utilizar la Plataforma, el Usuario autoriza el procesamiento técnico de sus consultas a través de dichos servidores, los cuales pueden ubicarse fuera del territorio de la República del Paraguay bajo estándares adecuados de protección.
+    </p>
+
+    <h4>Conservación de los datos y medidas de seguridad</h4>
+    <p>
+      Los datos personales se conservarán mientras el Usuario mantenga su cuenta activa y durante el plazo necesario para cumplir con obligaciones legales o tributarias en Paraguay. El Responsable implementa medidas técnicas y organizativas razonables (cifrado HTTPS/SSL, controles de acceso y gestión segura de credenciales) para proteger la información contra pérdida, acceso no autorizado o alteración, reconociendo el Usuario que ningún sistema en Internet es infalible al 100 %.
+    </p>
+
+    <h4>Derechos del usuario (ARCO y Hábeas Data)</h4>
+    <p>
+      El Usuario podrá ejercer sus derechos de Acceso, Rectificación, Cancelación/Supresión y Oposición respecto de sus datos personales enviando una solicitud al correo electrónico abgparanderi1@gmail.com o comunicándose al +595 983 649 896, adjuntando su nombre completo, número de Cédula de Identidad y el detalle de su petición. La solicitud será respondida dentro de un plazo máximo de diez (10) días hábiles.
+    </p>
+
+    <h4>Uso de cookies</h4>
+    <p>
+      La Plataforma utiliza cookies técnicas y de sesión estrictamente necesarias para mantener activa la sesión del Usuario, recordar preferencias y garantizar la seguridad de la navegación. El Usuario puede bloquear o eliminar cookies desde la configuración de su navegador, aunque ello podría afectar el funcionamiento de algunas herramientas.
+    </p>
+  </div>
+
+  <!-- III -->
+  <div class="legal-section" id="legal-iii">
+    <h3>III. Aviso Legal y Descargo de Responsabilidad de IA</h3>
+
+    <h4>Carácter referencial (no constituye asesoramiento legal)</h4>
+    <p>
+      LexIAParaguay es una herramienta tecnológica de apoyo diseñada exclusivamente para asistir a profesionales y estudiantes del derecho en la República del Paraguay. Las respuestas, borradores de escritos judiciales, contratos, análisis o resúmenes generados por la inteligencia artificial tienen carácter estrictamente orientativo y de productividad. En ningún caso constituyen asesoramiento jurídico profesional ni establecen una relación abogado-cliente entre el Abg. Cristhian Paranderi y el Usuario o terceros.
+    </p>
+
+    <h4>Riesgo de imprecisiones (alucinaciones)</h4>
+    <p>
+      Los sistemas de inteligencia artificial generativa operan mediante modelos probabilísticos y pueden producir información incompleta, desactualizada, interpretaciones erróneas o citas normativas y jurisprudenciales inexistentes o derogadas.
+    </p>
+
+    <h4>Obligación inexcusable de verificación profesional</h4>
+    <p>
+      El abogado usuario es el único y exclusivo responsable de contrastar con fuentes oficiales (Gaceta Oficial, Digesto Legislativo, Acordadas y jurisprudencia de la Corte Suprema de Justicia) la vigencia de las normas citadas, la exactitud de los hechos y la idoneidad técnica de cualquier escrito antes de presentarlo ante órganos jurisdiccionales, administrativos o clientes.
+    </p>
+
+    <h4>Exención de responsabilidad</h4>
+    <p>
+      El Titular de LexIAParaguay no asume responsabilidad alguna por daños directos o indirectos, pérdida de plazos procesales, caducidad de instancia, rechazo de presentaciones judiciales o perjuicios profesionales derivados del uso o la confianza depositada en los resultados generados por la inteligencia artificial sin la debida auditoría y validación humana.
+    </p>
+  </div>
+
+  <!-- IV -->
+  <div class="legal-section" id="legal-iv">
+    <h3>IV. Términos y Condiciones de Uso</h3>
+
+    <h4>Elegibilidad y cuenta de usuario</h4>
+    <p>
+      La Plataforma está dirigida a abogados matriculados, escribanos, procuradores, docentes y estudiantes de derecho mayores de edad con capacidad legal para contratar conforme al Código Civil Paraguayo. El Usuario se compromete a suministrar datos veraces en su registro y a resguardar la confidencialidad de su contraseña, siendo responsable por toda actividad realizada desde su cuenta.
+    </p>
+
+    <h4>Reglas de uso y conductas prohibidas</h4>
+    <p>El Usuario se obliga a utilizar LexIAParaguay conforme a la ley y a las normas de ética profesional de la abogacía paraguaya. Queda prohibido:</p>
+    <ul>
+      <li>a) Utilizar la Plataforma para fines ilícitos, fraudulentos o contrarios al orden público.</li>
+      <li>b) Cargar expedientes reservados o datos personales sensibles sin anonimización previa.</li>
+      <li>c) Descompilar, realizar ingeniería inversa, extraer el código fuente, automatizar consultas masivas (scraping) o vulnerar los sistemas de seguridad de la Plataforma.</li>
+      <li>d) Compartir, revender o sublicenciar cuentas personales a terceros no autorizados.</li>
+      <li>e) Atribuir autoría intelectual al Titular de LexIAParaguay sobre escritos presentados en sede judicial o administrativa.</li>
+    </ul>
+    <p>
+      El incumplimiento de estas reglas facultará al Titular a suspender o cancelar definitivamente la cuenta del Usuario sin derecho a reembolso.
+    </p>
+
+    <h4>Limitación general de responsabilidad</h4>
+    <p>
+      En la máxima medida permitida por la legislación paraguaya, el Abg. Cristhian Paranderi no será responsable por pérdidas económicas, lucro cesante, sanciones procesales, resultados adversos en litigios o reclamos de terceros originados en errores de la IA, fallas de conectividad del Usuario o interrupciones imputables a proveedores externos de alojamiento y nube (incluyendo Base44 y proveedores de modelos de IA).
+    </p>
+
+    <h4>Propiedad intelectual</h4>
+    <ul>
+      <li><strong>De la Plataforma:</strong> todos los derechos de propiedad intelectual e industrial sobre la marca LexIAParaguay, su diseño, interfaz, estructura, flujos de trabajo y contenidos propios pertenecen exclusivamente al Abg. Cristhian Paranderi, bajo la protección de la Ley N.° 1328/98 de Derecho de Autor y Derechos Conexos.</li>
+      <li><strong>Del contenido del Usuario:</strong> el Usuario conserva la propiedad intelectual exclusiva sobre los textos que ingresa y el derecho de utilizar, editar y explotar libremente los borradores generados a partir de sus instrucciones.</li>
+    </ul>
+
+    <h4>Planes, suscripciones y facturación</h4>
+    <p>
+      LexIAParaguay podrá ofrecer modalidades gratuitas con límites de uso y planes pagos cuyas tarifas y condiciones se detallan dentro de la Plataforma. Por los servicios pagos contratados se emitirá factura legal conforme a las normativas de la Dirección Nacional de Ingresos Tributarios (DNIT) con los datos fiscales suministrados por el Usuario. El Usuario podrá cancelar la renovación de su suscripción antes del inicio del siguiente período de facturación; los pagos ya procesados por períodos en curso no son reembolsables, salvo falla técnica grave imputable exclusivamente al Titular.
+    </p>
+
+    <h4>Disponibilidad y modificaciones</h4>
+    <p>
+      El Titular realizará esfuerzos razonables para mantener la continuidad del servicio, sin garantizar disponibilidad ininterrumpida ante tareas de mantenimiento o incidencias de terceros proveedores. Asimismo, se reserva el derecho de actualizar este Marco Legal en cualquier momento, entrando en vigor las modificaciones desde su publicación en la Plataforma.
+    </p>
+
+    <h4>Legislación aplicable y jurisdicción</h4>
+    <p>
+      El presente documento se rige e interpreta de conformidad con las leyes de la República del Paraguay. Para cualquier controversia derivada de su interpretación, validez o ejecución, las partes se someten expresamente a la jurisdicción y competencia de los Juzgados y Tribunales ordinarios de la ciudad de Asunción, Capital de la República del Paraguay, con renuncia expresa a cualquier otro fuero o jurisdicción.
+    </p>
+  </div>
+
+  <!-- V -->
+  <div class="legal-section" id="legal-v">
+    <h3>V. Textos de aceptación en la interfaz</h3>
+
+    <h4>Casilla de verificación en el registro</h4>
+    <p>
+      He leído y acepto la Política de Privacidad, el Aviso Legal de IA y los Términos y Condiciones de Uso de LexIAParaguay.
+    </p>
+
+    <h4>Aviso breve en el chat</h4>
+    <p>
+      Aviso de IA: LexIAParaguay utiliza inteligencia artificial y puede cometer errores o citar normativa desactualizada. Sus respuestas son orientativas, no constituyen asesoramiento legal y requieren verificación obligatoria por un abogado matriculado. No ingrese datos sensibles sin anonimizar.
+    </p>
+
+    <p style="margin-top: 24px;">
+      La aceptación de este Marco Legal es obligatoria para crear una cuenta y utilizar LexIAParaguay. Para ejercer tus derechos sobre tus datos o plantear cualquier consulta escribinos a <a href="mailto:abgparanderi1@gmail.com" style="color: var(--navy);">abgparanderi1@gmail.com</a>.
+    </p>
+  </div>
+</section>
+
+<!-- CONTACT -->
+<section id="contacto" class="contact-section reveal">
+  <div class="contact-box">
+    <div class="label">Contacto</div>
+    <h2>Contacto</h2>
+    <p>Si tenés consultas sobre LexIAParaguay, podés contactar a:</p>
+
+    <div class="contact-list">
+      <div class="contact-item">
+        <div class="icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </div>
+        <div class="info">
+          <span>Responsable</span>
+          <strong>Abg. Cristhian Paranderi</strong>
+        </div>
+      </div>
+      <div class="contact-item">
+        <div class="icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg>
+        </div>
+        <div class="info">
+          <span>WhatsApp</span>
+          <a href="https://wa.me/595983649896">+595 983 649 896</a>
+        </div>
+      </div>
+      <div class="contact-item">
+        <div class="icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/></svg>
+        </div>
+        <div class="info">
+          <span>Email</span>
+          <a href="mailto:abgparanderi1@gmail.com">abgparanderi1@gmail.com</a>
+        </div>
+      </div>
+      <div class="contact-item">
+        <div class="icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+        </div>
+        <div class="info">
+          <span>Ubicación</span>
+          <strong>Asunción, Paraguay</strong>
+        </div>
+      </div>
+      <div class="contact-item">
+        <div class="icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+        </div>
+        <div class="info">
+          <span>Horario</span>
+          <strong>Lunes a Viernes 07:00 a 20:00</strong>
+        </div>
+      </div>
+    </div>
+
+    <p style="margin-top: 24px; color: var(--text-muted); font-size: 0.9rem;">Respuesta en la brevedad posible.</p>
+
+    <div class="wa-cta">
+      <h3>Escribinos por WhatsApp</h3>
+      <p>Tocá el botón y se abre el chat directo con el responsable de LexIAParaguay.</p>
+      <a href="https://wa.me/595983649896" class="wa-btn" target="_blank" rel="noopener">
+        <svg viewBox="0 0 24 24" fill="currentColor"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.371-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.435 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
+        Escribir por WhatsApp
+      </a>
+      <div class="wa-number">+595 983 649 896</div>
+    </div>
+  </div>
+</section>
+
+<!-- CTA -->
+<section class="cta reveal">
+  <div class="cta-box">
+    <h2>Transforme su estudio jurídico con tecnología de clase mundial</h2>
+    <p>Únase a la nueva generación de abogados impulsados por inteligencia artificial.</p>
+    <a href="#contacto" class="btn primary">Solicitar Demo Privada</a>
+  </div>
+</section>
+
+<footer>
+  <div class="links">
+    <a href="#about">Acerca de</a>
+    <a href="#apps">Aplicaciones</a>
+    <a href="#marco-legal">Marco Legal</a>
+    <a href="#contacto">Contacto</a>
+  </div>
+  <p>© 2026 LexIA Paraguay · Inteligencia Jurídica · Plataforma Corporativa Premium</p>
+</footer>
+
+<script>
+// Theme toggle
+const html = document.documentElement;
+const themeBtn = document.getElementById('themeToggle');
+const sunIcon = themeBtn.querySelector('.icon-sun');
+const moonIcon = themeBtn.querySelector('.icon-moon');
+
+function setTheme(theme) {
+  html.setAttribute('data-theme', theme);
+  localStorage.setItem('lexia-theme', theme);
+  if (theme === 'light') {
+    sunIcon.style.display = 'none';
+    moonIcon.style.display = 'block';
+  } else {
+    sunIcon.style.display = 'block';
+    moonIcon.style.display = 'none';
+  }
+}
+
+const saved = localStorage.getItem('lexia-theme');
+if (saved) {
+  setTheme(saved);
+} else if (window.matchMedia('(prefers-color-scheme: light)').matches) {
+  setTheme('light');
+} else {
+  setTheme('dark');
+}
+
+themeBtn.addEventListener('click', () => {
+  const current = html.getAttribute('data-theme');
+  setTheme(current === 'dark' ? 'light' : 'dark');
+});
+
+// Reveal on scroll
+const observer = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      entry.target.classList.add('active');
+    }
+  });
+}, { threshold: 0.12 });
+
+document.querySelectorAll('.reveal').forEach(el => observer.observe(el));
+
+// Counters
+const counters = document.querySelectorAll('[data-target]');
+const counterObserver = new IntersectionObserver(entries => {
+  entries.forEach(entry => {
+    if (entry.isIntersecting) {
+      const counter = entry.target;
+      const target = +counter.dataset.target;
+      const duration = 1600;
+      const start = performance.now();
+
+      const update = (now) => {
+        const progress = Math.min((now - start) / duration, 1);
+        const ease = 1 - Math.pow(1 - progress, 3);
+        counter.innerText = Math.floor(ease * target).toLocaleString('es-PY');
+        if (progress < 1) requestAnimationFrame(update);
+        else counter.innerText = target.toLocaleString('es-PY');
+      };
+      requestAnimationFrame(update);
+      counterObserver.unobserve(counter);
+    }
+  });
+}, { threshold: 0.5 });
+
+counters.forEach(c => counterObserver.observe(c));
+</script>
+
+</body>
+</html>

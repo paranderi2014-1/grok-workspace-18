@@ -1,0 +1,36 @@
+{
+  "url": "http://127.0.0.1:8080",
+  "viewports": {
+    "desktop": {
+      "width": 1280,
+      "height": 800,
+      "status": 200,
+      "title": "LexIA Paraguay · Inteligencia Jurídica",
+      "hasCanvas": false,
+      "bodyTextLen": 7380,
+      "bodyTextHash": "3e165eca0682b0b3b35dc8633dce2336788d36f2cf0e1c08a7aeab12d516b52e",
+      "bodyTextPrefix": "LEXIA PY INTELIGENCIA JURÍDICA Plataforma Aplicaciones Criterio ",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview.png"
+    },
+    "mobile": {
+      "width": 390,
+      "height": 844,
+      "status": 200,
+      "title": "LexIA Paraguay · Inteligencia Jurídica",
+      "hasCanvas": false,
+      "bodyTextLen": 6888,
+      "bodyTextHash": "45170c26d0007dd673db27556ba86cf8d7dd2a50cadab81ba6f29b4c473f0530",
+      "bodyTextPrefix": "LEXIA PY TECNOLOGÍA JURÍDICA PREMIUM · PARAGUAY EL ECOSISTEMA Le",
+      "horizontalOverflow": false,
+      "consoleErrors": [],
+      "pageErrors": [],
+      "screenshot": "/workspace/screenshots/app-builder-preview-mobile.png"
+    }
+  },
+  "brandWarnings": [],
+  "authWarnings": [],
+  "verdictFile": "/workspace/screenshots/app-builder-preview.json"
+}
