@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useCallback, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
   BookOpen,
@@ -9,10 +9,12 @@ import {
   Globe,
   Layers,
   Loader2,
+  Mic,
   Search,
   Send,
   ShieldAlert,
   Sparkles,
+  Square,
   XCircle,
 } from "lucide-react";
 import type { Caso } from "@/lib/lexia-data";
@@ -21,7 +23,43 @@ import {
   INSTITUTIONAL_SAMPLE_URLS,
   MAX_URLS_PER_REQUEST,
   type LegalChatResponse,
+  type SourcePriorityRole,
 } from "@/lib/legal-sources";
+import { useVoiceSearch } from "@/lib/use-voice-search";
+
+function formatPriorityRoleLabel(role?: SourcePriorityRole): string {
+  switch (role) {
+    case "legislacion_primaria":
+      return "Legislación primaria";
+    case "jurisprudencia_judicial":
+      return "Jurisprudencia y fallos";
+    case "gestion_oficial":
+      return "Gestión judicial oficial";
+    case "complementaria":
+      return "Referencia complementaria";
+    default:
+      return "Fuente oficial";
+  }
+}
+
+function formatRoutingPriorityLabel(
+  routingPriority: LegalChatResponse["routingPriority"],
+): string {
+  return routingPriority === "jurisprudencia_csj_pj"
+    ? "Prioridad: CSJ / PJ Jurisprudencia"
+    : "Prioridad: BACN Legislación";
+}
+
+function formatConsultedAt(iso?: string): string {
+  if (!iso) return "Sin registro";
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return new Intl.DateTimeFormat("es-PY", {
+    timeZone: "America/Asuncion",
+    dateStyle: "short",
+    timeStyle: "medium",
+  }).format(d);
+}
 
 type SdkMode = "auto" | "firebase-ai-logic" | "google-genai";
 
@@ -36,15 +74,23 @@ interface ChatTurn {
   requestError?: string;
 }
 
-export function LegalChatPanel({ activeCase }: { activeCase: Caso }) {
+export function LegalChatPanel({
+  activeCase,
+  onQueryCompleted,
+}: {
+  activeCase: Caso;
+  onQueryCompleted?: () => void;
+}) {
   const [prompt, setPrompt] = useState("");
   const [urlsInput, setUrlsInput] = useState(
-    "https://www.bacn.gov.py/leyes-paraguayas/2359/ley-n-1337-codigo-procesal-civil",
+    "https://www.bacn.gov.py/leyes-paraguayas",
   );
   const [enableSearch, setEnableSearch] = useState(true);
   const [sdkMode, setSdkMode] = useState<SdkMode>("auto");
   const [loading, setLoading] = useState(false);
   const [turns, setTurns] = useState<ChatTurn[]>([]);
+
+  const [autoSendVoice, setAutoSendVoice] = useState(true);
 
   const parsedUrls = urlsInput
     .split(/[\n,\s]+/)
@@ -65,59 +111,91 @@ export function LegalChatPanel({ activeCase }: { activeCase: Caso }) {
     setUrlsInput(urls.join("\n"));
   }
 
+  const submitQueryText = useCallback(
+    async (rawQuery: string) => {
+      const cleanPrompt = rawQuery.trim();
+      if (!cleanPrompt || loading) return;
+
+      const turnId = `turn-${Date.now()}`;
+      const newTurn: ChatTurn = {
+        id: turnId,
+        prompt: cleanPrompt,
+        urls: parsedUrls,
+        enableSearch,
+        sdkMode,
+        activeCaseId: activeCase.id,
+      };
+
+      setTurns((prev) => [newTurn, ...prev]);
+      setLoading(true);
+
+      try {
+        const res = await fetch("/api/legal-chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            prompt: cleanPrompt,
+            urls: parsedUrls,
+            enableSearch,
+            sdkMode,
+            activeCase,
+          }),
+        });
+
+        const data = (await res.json()) as LegalChatResponse & { error?: string };
+        if (!res.ok) {
+          setTurns((prev) =>
+            prev.map((t) =>
+              t.id === turnId
+                ? { ...t, requestError: data.error || `Error HTTP ${res.status}` }
+                : t,
+            ),
+          );
+        } else {
+          setTurns((prev) =>
+            prev.map((t) => (t.id === turnId ? { ...t, response: data } : t)),
+          );
+          onQueryCompleted?.();
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : "No se pudo conectar con el servidor.";
+        setTurns((prev) =>
+          prev.map((t) => (t.id === turnId ? { ...t, requestError: msg } : t)),
+        );
+      } finally {
+        setLoading(false);
+      }
+    },
+    [activeCase, enableSearch, loading, onQueryCompleted, parsedUrls, sdkMode],
+  );
+
+  const {
+    isListening,
+    isTranscribing,
+    interimText,
+    elapsedSeconds,
+    voiceError,
+    startListening,
+    stopListening,
+    clearVoiceError,
+  } = useVoiceSearch({
+    onTranscriptUpdate: useCallback((text: string) => {
+      setPrompt(text);
+    }, []),
+    onAutoSubmit: useCallback(
+      (finalText: string) => {
+        void submitQueryText(finalText);
+      },
+      [submitQueryText],
+    ),
+  });
+
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const cleanPrompt = prompt.trim();
-    if (!cleanPrompt || loading) return;
-
-    const turnId = `turn-${Date.now()}`;
-    const newTurn: ChatTurn = {
-      id: turnId,
-      prompt: cleanPrompt,
-      urls: parsedUrls,
-      enableSearch,
-      sdkMode,
-      activeCaseId: activeCase.id,
-    };
-
-    setTurns((prev) => [newTurn, ...prev]);
-    setLoading(true);
-
-    try {
-      const res = await fetch("/api/legal-chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          prompt: cleanPrompt,
-          urls: parsedUrls,
-          enableSearch,
-          sdkMode,
-          activeCase,
-        }),
-      });
-
-      const data = (await res.json()) as LegalChatResponse & { error?: string };
-      if (!res.ok) {
-        setTurns((prev) =>
-          prev.map((t) =>
-            t.id === turnId
-              ? { ...t, requestError: data.error || `Error HTTP ${res.status}` }
-              : t,
-          ),
-        );
-      } else {
-        setTurns((prev) =>
-          prev.map((t) => (t.id === turnId ? { ...t, response: data } : t)),
-        );
-      }
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : "No se pudo conectar con el servidor.";
-      setTurns((prev) =>
-        prev.map((t) => (t.id === turnId ? { ...t, requestError: msg } : t)),
-      );
-    } finally {
-      setLoading(false);
+    if (isListening) {
+      stopListening(false);
     }
+    await submitQueryText(prompt);
   }
 
   return (
@@ -126,29 +204,109 @@ export function LegalChatPanel({ activeCase }: { activeCase: Caso }) {
         <div>
           <div className="ia-head">
             <Sparkles size={14} />
-            Agente Híbrido · URL Context + Search + RAG
+            Agente Híbrido · BACN + CSJ / PJ + RAG Jurídico
           </div>
           <p className="meta mt-1">
             Expediente en contexto: <strong className="text-[var(--fg)]">{activeCase.id}</strong> ·{" "}
             {activeCase.materia} · {activeCase.titulo}
           </p>
         </div>
-        <span className="tag tag-medio">Solo fuentes oficiales .gov.py</span>
+        <span className="tag tag-medio">Primero fuente oficial · .gov.py</span>
       </div>
 
       <form onSubmit={handleSubmit} className="flex flex-col gap-3">
-        <label className="block">
-          <span className="meta mb-1">Consulta jurídica o comparativa normativa</span>
-          <textarea
-            className="area"
-            style={{ minHeight: "4.6rem" }}
-            value={prompt}
-            onChange={(e) => setPrompt(e.target.value)}
-            placeholder="Ej.: Analizá el Art. 148 del Código Procesal Civil en la BACN sobre cómputo de plazos y verificá guías publicadas por el Poder Judicial."
-            maxLength={4000}
-            required
-          />
-        </label>
+        <div className="block">
+          <div className="mb-1 flex flex-wrap items-center justify-between gap-2">
+            <span className="meta">Consulta jurídica o dictado por voz en audiencia</span>
+            <label className="flex cursor-pointer items-center gap-1.5 text-[11px] font-semibold text-[var(--muted)]">
+              <input
+                type="checkbox"
+                checked={autoSendVoice}
+                onChange={(e) => setAutoSendVoice(e.target.checked)}
+                className="accent-[var(--gold)]"
+              />
+              Consultar al detener dictado
+            </label>
+          </div>
+          <div className="relative">
+            <textarea
+              className="area"
+              style={{ minHeight: "4.8rem", paddingRight: "3.5rem" }}
+              value={prompt}
+              onChange={(e) => {
+                setPrompt(e.target.value);
+                if (voiceError) clearVoiceError();
+              }}
+              placeholder="Escribí o dictá por micrófono: ej. «Artículo 148 del Código Procesal Civil sobre plazos»..."
+              maxLength={4000}
+              required
+            />
+            <button
+              type="button"
+              onClick={() => {
+                if (isListening) {
+                  stopListening(autoSendVoice);
+                } else {
+                  void startListening(prompt, autoSendVoice);
+                }
+              }}
+              disabled={isTranscribing || loading}
+              aria-label={isListening ? "Detener dictado por voz" : "Dictar consulta por micrófono"}
+              title={isListening ? "Detener dictado" : "Dictado por voz (es-PY)"}
+              className="absolute right-2.5 bottom-2.5 flex h-9 w-9 items-center justify-center rounded-full border transition"
+              style={{
+                borderColor: isListening ? "var(--danger)" : "var(--gold)",
+                background: isListening
+                  ? "color-mix(in srgb, var(--danger) 22%, var(--surface))"
+                  : "color-mix(in srgb, var(--gold) 14%, var(--surface))",
+                color: isListening ? "var(--danger)" : "var(--gold-soft)",
+              }}
+            >
+              {isTranscribing ? (
+                <Loader2 size={16} className="animate-spin" />
+              ) : isListening ? (
+                <Square size={14} />
+              ) : (
+                <Mic size={16} />
+              )}
+            </button>
+          </div>
+
+          {isListening || isTranscribing ? (
+            <div
+              role="status"
+              className="mt-2 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--gold)]/45 bg-[var(--gold)]/10 px-3 py-1.5 text-xs"
+            >
+              <span className="flex items-center gap-2 font-semibold text-[var(--gold-soft)]">
+                <span
+                  className="inline-block h-2 w-2 animate-pulse rounded-full bg-[var(--danger)]"
+                  aria-hidden="true"
+                />
+                {isTranscribing
+                  ? "Transcribiendo dictado..."
+                  : `Escuchando micrófono (${String(Math.floor(elapsedSeconds / 60)).padStart(2, "0")}:${String(elapsedSeconds % 60).padStart(2, "0")})`}
+                {interimText ? (
+                  <em className="font-normal text-[var(--soft)]">· {interimText}</em>
+                ) : null}
+              </span>
+              {isListening ? (
+                <button
+                  type="button"
+                  onClick={() => stopListening(autoSendVoice)}
+                  className="font-bold text-[var(--fg)] underline"
+                >
+                  {autoSendVoice ? "Detener y buscar" : "Detener"}
+                </button>
+              ) : null}
+            </div>
+          ) : null}
+
+          {voiceError ? (
+            <p role="alert" className="mt-1.5 text-xs text-[var(--danger)]">
+              {voiceError}
+            </p>
+          ) : null}
+        </div>
 
         <label className="block">
           <div className="mb-1 flex items-center justify-between gap-2">
@@ -236,13 +394,30 @@ export function LegalChatPanel({ activeCase }: { activeCase: Caso }) {
                 applySamplePrompt(
                   "Compará los criterios sobre cómputo de plazos procesales (Art. 148 CPC) con el portal legislativo de la BACN y la Guía de Orientación Judicial 2026 del Poder Judicial.",
                   [
-                    "https://www.bacn.gov.py/leyes-paraguayas/2359/ley-n-1337-codigo-procesal-civil",
+                    "https://www.bacn.gov.py/leyes-paraguayas/3038/codigo-procesal-civil",
                     "https://www.pj.gov.py/descargas/guia-de-orientacion-judicial-2026.pdf",
                   ],
                 )
               }
             >
               Ejemplo BACN + PDF PJ
+            </button>
+            <button
+              type="button"
+              className="btn btn-ghost"
+              style={{ minHeight: "2.25rem", padding: "0.35rem 0.85rem", fontSize: "0.78rem" }}
+              onClick={() =>
+                applySamplePrompt(
+                  "Verificá los repositorios oficiales de la Corte Suprema de Justicia y del Poder Judicial sobre jurisprudencia, acordadas e ingresos judiciales.",
+                  [
+                    "https://www.csj.gov.py/jurisprudencia/",
+                    "https://www.csj.gov.py/legislacion",
+                    "https://www.pj.gov.py/",
+                  ],
+                )
+              }
+            >
+              Ejemplo Jurisprudencia CSJ
             </button>
             <button
               type="submit"
@@ -260,21 +435,23 @@ export function LegalChatPanel({ activeCase }: { activeCase: Caso }) {
       {turns.length === 0 ? (
         <div className="rounded-xl border border-dashed border-[var(--line-strong)] p-4 text-xs text-[var(--muted)]">
           <p className="font-semibold text-[var(--soft)]">
-            Arquitectura de ejecución separada (sin mezcla de herramientas incompatibles)
+            Principio rector: primero la fuente oficial (BACN para legislación; CSJ y Poder Judicial
+            para jurisprudencia), después el análisis jurídico.
           </p>
           <ul className="mt-2 list-disc space-y-1 pl-4">
             <li>
-              <strong>Etapa 1 (Function Calling):</strong> herramientas locales del estudio (
-              <code>buscarRepositorioRAG</code>, <code>calcularPlazoProcesal</code>,{" "}
-              <code>consultarExpedienteMesa</code>).
+              <strong>Etapa 1 (Function Calling &amp; RAG 11 materias):</strong> índice normativo
+              estructurado (<code>buscarRepositorioRAG</code>, <code>calcularPlazoProcesal</code>,{" "}
+              <code>consultarExpedienteMesa</code>) con denominación, ley/año, artículos y vigencia.
             </li>
             <li>
-              <strong>Etapa 2 (URL Context + Search Grounding):</strong> lectura de URLs y PDFs
-              oficiales en BACN, CSJ, Poder Judicial, Congreso y Gaceta Oficial.
+              <strong>Etapa 2 (Extracción documental + URL Context + Search Grounding):</strong>{" "}
+              consulta directa a BACN, CSJ y Poder Judicial con sello de fecha/hora y detección de
+              señales de modificación o derogación.
             </li>
             <li>
-              <strong>Etapa 3 (Síntesis y control):</strong> diferencia documentos recuperados en
-              vivo de fragmentos del repositorio RAG y controla el presupuesto de tokens.
+              <strong>Etapa 3 (Citación obligatoria y control):</strong> diferencia documentos
+              recuperados en vivo del RAG interno y bloquea suposiciones si no hay verificación.
             </li>
           </ul>
         </div>
@@ -294,9 +471,14 @@ export function LegalChatPanel({ activeCase }: { activeCase: Caso }) {
                   <p className="mt-1 text-sm font-semibold text-[var(--fg)]">{turn.prompt}</p>
                 </div>
                 {turn.response ? (
-                  <span className="tag tag-bajo">
-                    {turn.response.providerUsed} · {turn.response.modelUsed}
-                  </span>
+                  <div className="flex flex-wrap items-center justify-end gap-1.5">
+                    <span className="tag tag-medio">
+                      {formatRoutingPriorityLabel(turn.response.routingPriority)}
+                    </span>
+                    <span className="tag tag-bajo">
+                      {turn.response.providerUsed} · {turn.response.modelUsed}
+                    </span>
+                  </div>
                 ) : null}
               </div>
 
@@ -338,15 +520,15 @@ export function LegalChatPanel({ activeCase }: { activeCase: Caso }) {
                     <span>{turn.response.vigenciaWarning}</span>
                   </div>
 
-                  {/* Fuentes recuperadas en vivo (URL Context / Google Search) */}
+                  {/* Fuentes recuperadas en vivo (URL Context / Google Search / Extractor HTTP) */}
                   <section className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--navy)]">
                         <Globe size={14} />
                         Fuentes institucionales consultadas ({turn.response.retrievedSources.length})
                       </span>
                       <span className="text-[11px] text-[var(--muted)]">
-                        URL Context / Search Grounding
+                        Consulta: {formatConsultedAt(turn.response.consultedAt)} (PYT)
                       </span>
                     </div>
 
@@ -359,13 +541,18 @@ export function LegalChatPanel({ activeCase }: { activeCase: Caso }) {
                         {turn.response.retrievedSources.map((src) => (
                           <li
                             key={`${src.origin}-${src.url}`}
-                            className="flex flex-col gap-1 rounded-lg border border-[var(--line)] bg-[var(--bg)] p-2.5 text-xs"
+                            className="flex flex-col gap-1.5 rounded-lg border border-[var(--line)] bg-[var(--bg)] p-2.5 text-xs"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <span className="tag">{src.institution}</span>
+                                <span className="tag">{formatPriorityRoleLabel(src.priorityRole)}</span>
                                 <span className="tag">
-                                  {src.origin === "google_search" ? "Google Search" : "URL Context"}
+                                  {src.origin === "google_search"
+                                    ? "Google Search"
+                                    : src.origin === "http_extractor"
+                                      ? "Extractor Oficial"
+                                      : "URL Context"}
                                 </span>
                                 {src.isPdf ? (
                                   <span className="tag tag-medio">
@@ -388,8 +575,10 @@ export function LegalChatPanel({ activeCase }: { activeCase: Caso }) {
                               </span>
                             </div>
 
-                            {src.title ? (
-                              <strong className="text-[var(--fg)]">{src.title}</strong>
+                            {src.extractedTitle || src.title ? (
+                              <strong className="text-[var(--fg)]">
+                                {src.extractedTitle || src.title}
+                              </strong>
                             ) : null}
 
                             <a
@@ -404,12 +593,35 @@ export function LegalChatPanel({ activeCase }: { activeCase: Caso }) {
 
                             <div className="flex flex-wrap gap-3 text-[11px] text-[var(--muted)]">
                               <span>{src.institutionName}</span>
+                              <span>Verificado: {formatConsultedAt(src.consultedAt)}</span>
                               {src.httpStatus ? <span>HTTP {src.httpStatus}</span> : null}
                               {src.contentType ? <span>{src.contentType}</span> : null}
                               {src.error ? (
                                 <span className="text-[var(--danger)]">{src.error}</span>
                               ) : null}
                             </div>
+
+                            {src.vigenciaHints && src.vigenciaHints.length > 0 ? (
+                              <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                                <span className="text-[10px] font-bold uppercase tracking-wider text-[var(--gold)]">
+                                  Señales de vigencia:
+                                </span>
+                                {src.vigenciaHints.map((hint, idx) => (
+                                  <span key={`${src.url}-hint-${idx}`} className="tag tag-medio">
+                                    {hint}
+                                  </span>
+                                ))}
+                              </div>
+                            ) : null}
+
+                            {src.extractedExcerpt ? (
+                              <details className="rounded border border-[var(--line)] bg-[var(--surface)] px-2 py-1.5 text-[11px] text-[var(--soft)]">
+                                <summary className="cursor-pointer font-semibold text-[var(--fg)]">
+                                  Ver extracto documental recuperado
+                                </summary>
+                                <p className="mt-1 leading-relaxed">{src.extractedExcerpt}</p>
+                              </details>
+                            ) : null}
                           </li>
                         ))}
                       </ul>
@@ -431,15 +643,15 @@ export function LegalChatPanel({ activeCase }: { activeCase: Caso }) {
                     ) : null}
                   </section>
 
-                  {/* Repositorio RAG interno diferenciado */}
+                  {/* Repositorio RAG interno diferenciado (Índice 11 materias) */}
                   <section className="rounded-lg border border-[var(--line)] bg-[var(--surface)] p-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <span className="flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[var(--violet)]">
                         <BookOpen size={14} />
-                        Repositorio RAG interno LexIA ({turn.response.ragDocuments.length})
+                        Catálogo Normativo RAG LexIA ({turn.response.ragDocuments.length})
                       </span>
                       <span className="text-[11px] text-[var(--muted)]">
-                        Base interna · No reemplaza verificación en vivo
+                        Índice base · No reemplaza verificación en vivo
                       </span>
                     </div>
 
@@ -455,13 +667,39 @@ export function LegalChatPanel({ activeCase }: { activeCase: Caso }) {
                             className="rounded-lg border border-[var(--line)] bg-[var(--bg)] p-2.5 text-xs"
                           >
                             <div className="flex flex-wrap items-center justify-between gap-2">
-                              <strong className="text-[var(--fg)]">{doc.title}</strong>
-                              <span className="tag">RAG Interno · {doc.category}</span>
+                              <strong className="text-[var(--fg)]">
+                                {doc.officialName || doc.title} ({doc.lawNumberYear})
+                              </strong>
+                              <div className="flex flex-wrap items-center gap-1.5">
+                                <span className="tag">Materia · {doc.category}</span>
+                                <span className="tag tag-medio">{doc.vigenciaStatus}</span>
+                              </div>
                             </div>
+                            {doc.applicableArticles ? (
+                              <p className="mt-1 text-[11px] font-semibold text-[var(--gold-soft)]">
+                                Disposiciones clave: {doc.applicableArticles}
+                              </p>
+                            ) : null}
                             <p className="mt-1 text-[var(--soft)]">{doc.excerpt}</p>
-                            <span className="mt-1 block text-[11px] text-[var(--muted)]">
-                              Referencia: {doc.source}
-                            </span>
+                            {doc.modificationsNote ? (
+                              <p className="mt-1 text-[11px] text-[var(--muted)]">
+                                Vigencia / Modificaciones: {doc.modificationsNote}
+                              </p>
+                            ) : null}
+                            <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-[var(--muted)]">
+                              <span>Referencia: {doc.source}</span>
+                              {doc.officialUrl ? (
+                                <a
+                                  href={doc.officialUrl}
+                                  target="_blank"
+                                  rel="noreferrer"
+                                  className="inline-flex items-center gap-1 text-[var(--navy)] hover:underline"
+                                >
+                                  Fuente oficial
+                                  <ExternalLink size={10} />
+                                </a>
+                              ) : null}
+                            </div>
                           </li>
                         ))}
                       </ul>

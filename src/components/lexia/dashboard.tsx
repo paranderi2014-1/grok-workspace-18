@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
-import { LogIn, Plus, Trash2 } from "lucide-react";
+import { Calculator, LogIn, Plus, Trash2 } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip } from "recharts";
 import { CASOS, type Caso } from "@/lib/lexia-data";
 import { useFirebaseAuth } from "@/lib/firebase-context";
@@ -9,16 +9,32 @@ import {
   subscribeUserCases,
   updateUserCaseProgress,
 } from "@/lib/lexia-firestore";
+import { calcularPlazoProcesal } from "@/lib/legal-rag";
+import {
+  LEXIA_NAVIGATE_EVENT,
+  type DashboardTab,
+  type NavigateTabDetail,
+} from "@/lib/workspace-events";
 import { LegalChatPanel } from "@/components/lexia/legal-chat";
+import { GoogleDocsPanel } from "@/components/lexia/google-docs-panel";
+import {
+  GoogleCalendarPanel,
+  GoogleFormsPanel,
+  GoogleTasksPanel,
+} from "@/components/lexia/google-workspace-panels";
 
-const TABS = [
+const TABS: ReadonlyArray<{ id: DashboardTab; label: string }> = [
   { id: "casos", label: "Expedientes" },
   { id: "ia", label: "IA jurídica" },
-  { id: "alertas", label: "Alertas" },
+  { id: "docs", label: "Google Docs" },
+  { id: "calendar", label: "Calendario" },
+  { id: "tasks", label: "Tareas" },
+  { id: "forms", label: "Formularios" },
+  { id: "alertas", label: "Alertas y plazos" },
   { id: "finanzas", label: "Indicadores" },
-] as const;
+];
 
-type Tab = (typeof TABS)[number]["id"];
+type Tab = DashboardTab;
 
 const SERIES = [
   { w: "S1", v: 42 },
@@ -44,6 +60,19 @@ const TICKER = [
   "Simulación de mesa · no es un expediente real",
 ];
 
+function getAsuncionDateIso(): string {
+  try {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Asuncion",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}
+
 export function Dashboard() {
   const { user, authReady, authBusy, signInWithGoogle } = useFirebaseAuth();
   const [tab, setTab] = useState<Tab>("casos");
@@ -53,6 +82,21 @@ export function Dashboard() {
   const [showNewForm, setShowNewForm] = useState(false);
   const [savingCase, setSavingCase] = useState(false);
   const [caseError, setCaseError] = useState<string | null>(null);
+  const [iaSessionCount, setIaSessionCount] = useState(0);
+
+  useEffect(() => {
+    const onNavigateTab = (ev: Event) => {
+      const custom = ev as CustomEvent<NavigateTabDetail>;
+      if (!custom.detail?.tab) return;
+      setShowNewForm(false);
+      setTab(custom.detail.tab);
+      if (custom.detail.caseId) {
+        setActiveId(custom.detail.caseId);
+      }
+    };
+    window.addEventListener(LEXIA_NAVIGATE_EVENT, onNavigateTab);
+    return () => window.removeEventListener(LEXIA_NAVIGATE_EVENT, onNavigateTab);
+  }, []);
 
   useEffect(() => {
     if (!authReady || !user) {
@@ -77,18 +121,29 @@ export function Dashboard() {
   const caso = useMemo(() => allCases.find((c) => c.id === activeId) ?? allCases[0], [allCases, activeId]);
   const isCustomCase = userCaseIds.has(caso.id);
 
+  const highRiskCount = useMemo(
+    () => allCases.filter((c) => c.riesgo === "Alto").length,
+    [allCases],
+  );
+  const avgProgress = useMemo(() => {
+    if (allCases.length === 0) return 0;
+    const sum = allCases.reduce((acc, c) => acc + c.avance, 0);
+    return Math.round(sum / allCases.length);
+  }, [allCases]);
+
   useEffect(() => {
     const tick = () => {
       setClock(
         new Date().toLocaleTimeString("es-PY", {
           hour: "2-digit",
           minute: "2-digit",
+          second: "2-digit",
           timeZone: "America/Asuncion",
         }),
       );
     };
     tick();
-    const id = window.setInterval(tick, 30_000);
+    const id = window.setInterval(tick, 1000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -169,7 +224,7 @@ export function Dashboard() {
           <span className="meta">
             LexIA · mesa de trabajo · {user ? "cuenta privada" : "simulación"}
           </span>
-          <span className="terminal-clock">{clock}</span>
+          <span className="terminal-clock">{clock} PY</span>
           <span className="live">
             <i />
             IA en línea
@@ -192,7 +247,10 @@ export function Dashboard() {
               className="tab"
               role="tab"
               aria-selected={tab === t.id}
-              onClick={() => setTab(t.id)}
+              onClick={() => {
+                setShowNewForm(false);
+                setTab(t.id);
+              }}
             >
               {t.label}
             </button>
@@ -243,7 +301,7 @@ export function Dashboard() {
                   onClick={() => {
                     setActiveId(c.id);
                     setShowNewForm(false);
-                    setTab("casos");
+                    if (tab === "casos") setTab("casos");
                   }}
                 >
                   <small>
@@ -258,6 +316,27 @@ export function Dashboard() {
           </aside>
 
           <div className="pane">
+            {tab !== "casos" && !showNewForm ? (
+              <div className="only-mob mb-3 flex items-center justify-between gap-2 rounded-xl border border-[var(--line)] bg-[var(--bg)] px-3 py-2">
+                <label className="flex w-full items-center justify-between gap-2 text-xs">
+                  <span className="meta shrink-0">Expediente:</span>
+                  <select
+                    aria-label="Seleccionar expediente activo"
+                    className="field"
+                    style={{ padding: "0.35rem 0.6rem", fontSize: "0.8rem" }}
+                    value={caso.id}
+                    onChange={(e) => setActiveId(e.target.value)}
+                  >
+                    {allCases.map((c) => (
+                      <option key={c.id} value={c.id}>
+                        {c.id} · {c.titulo}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </div>
+            ) : null}
+
             {showNewForm && user ? (
               <form className="form" onSubmit={handleCreateCase} style={{ gap: "0.75rem" }}>
                 <span className="meta">Nuevo expediente privado</span>
@@ -311,8 +390,26 @@ export function Dashboard() {
               </form>
             ) : (
               <>
-                {tab === "ia" ? <LegalChatPanel activeCase={caso} /> : null}
-                {tab === "alertas" ? <Alertas casos={allCases} /> : null}
+                {tab === "ia" ? (
+                  <LegalChatPanel
+                    activeCase={caso}
+                    onQueryCompleted={() => setIaSessionCount((n) => n + 1)}
+                  />
+                ) : null}
+                {tab === "docs" ? <GoogleDocsPanel activeCase={caso} /> : null}
+                {tab === "calendar" ? <GoogleCalendarPanel activeCase={caso} /> : null}
+                {tab === "tasks" ? <GoogleTasksPanel activeCase={caso} /> : null}
+                {tab === "forms" ? <GoogleFormsPanel activeCase={caso} /> : null}
+                {tab === "alertas" ? (
+                  <Alertas
+                    casos={allCases}
+                    activeCase={caso}
+                    onSelectCase={(id) => {
+                      setActiveId(id);
+                      setTab("casos");
+                    }}
+                  />
+                ) : null}
                 {tab === "finanzas" ? <Finanzas /> : null}
                 {tab === "casos" ? (
                   <Detalle
@@ -336,25 +433,45 @@ export function Dashboard() {
               <li>Congreso</li>
               <li>Gaceta Oficial</li>
             </ul>
-            {tab !== "ia" ? (
-              <button
-                type="button"
-                className="btn btn-gold"
-                style={{
-                  width: "100%",
-                  marginTop: "1rem",
-                  minHeight: "2.3rem",
-                  padding: "0.45rem 0.9rem",
-                  fontSize: "0.8rem",
-                }}
-                onClick={() => {
-                  setShowNewForm(false);
-                  setTab("ia");
-                }}
-              >
-                Consultar fuentes oficiales
-              </button>
-            ) : null}
+            <div style={{ display: "grid", gap: "0.5rem", marginTop: "1rem" }}>
+              {tab !== "ia" ? (
+                <button
+                  type="button"
+                  className="btn btn-gold"
+                  style={{
+                    width: "100%",
+                    minHeight: "2.3rem",
+                    padding: "0.45rem 0.9rem",
+                    fontSize: "0.8rem",
+                  }}
+                  onClick={() => {
+                    setShowNewForm(false);
+                    setTab("ia");
+                  }}
+                >
+                  Consultar fuentes oficiales
+                </button>
+              ) : null}
+              {tab !== "alertas" ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{
+                    width: "100%",
+                    minHeight: "2.2rem",
+                    padding: "0.4rem 0.85rem",
+                    fontSize: "0.78rem",
+                  }}
+                  onClick={() => {
+                    setShowNewForm(false);
+                    setTab("alertas");
+                  }}
+                >
+                  <Calculator size={14} />
+                  Calculadora Art. 148 CPC
+                </button>
+              ) : null}
+            </div>
             <p className="fine">
               Vigencia normativa no afirmada sin verificación oficial. Revisión obligatoria por
               abogado matriculado.
@@ -363,10 +480,26 @@ export function Dashboard() {
         </div>
 
         <div className="kpi-row">
-          <Kpi label="Expedientes activos" value="1.248" bars={[40, 52, 48, 70, 66, 90, 84]} />
-          <Kpi label="Documentos IA" value="8.521" bars={[30, 44, 41, 60, 72, 68, 88]} />
-          <Kpi label="Alertas legales" value="84" bars={[80, 62, 70, 54, 48, 40, 36]} />
-          <Kpi label="Productividad" value="+98%" bars={[22, 28, 40, 48, 61, 74, 98]} />
+          <Kpi
+            label="Expedientes en mesa"
+            value={String(allCases.length)}
+            bars={[40, 52, 48, 70, 66, 90, Math.min(100, allCases.length * 15)]}
+          />
+          <Kpi
+            label="Consultas IA (sesión)"
+            value={String(iaSessionCount)}
+            bars={[24, 34, 42, 56, 68, 78, Math.min(100, 30 + iaSessionCount * 14)]}
+          />
+          <Kpi
+            label="Riesgo alto activo"
+            value={String(highRiskCount)}
+            bars={[80, 62, 70, 54, 48, 40, Math.min(100, highRiskCount * 30)]}
+          />
+          <Kpi
+            label="Avance promedio"
+            value={`${avgProgress}%`}
+            bars={[22, 28, 40, 48, 61, 74, avgProgress]}
+          />
         </div>
       </div>
     </section>
@@ -456,21 +589,150 @@ function Detalle({
   );
 }
 
-function Alertas({ casos }: { casos: Caso[] }) {
+function Alertas({
+  casos,
+  activeCase,
+  onSelectCase,
+}: {
+  casos: Caso[];
+  activeCase: Caso;
+  onSelectCase: (id: string) => void;
+}) {
+  const [fechaInicio, setFechaInicio] = useState<string>(() => getAsuncionDateIso());
+  const [diasHabiles, setDiasHabiles] = useState<number>(6);
+
+  const calculo = useMemo(
+    () => calcularPlazoProcesal(diasHabiles, fechaInicio),
+    [diasHabiles, fechaInicio],
+  );
+
+  const formattedVencimiento = useMemo(() => {
+    const dt = new Date(`${calculo.fechaVencimientoEstimada}T12:00:00Z`);
+    if (Number.isNaN(dt.getTime())) return calculo.fechaVencimientoEstimada;
+    return dt.toLocaleDateString("es-PY", {
+      weekday: "long",
+      day: "2-digit",
+      month: "long",
+      year: "numeric",
+      timeZone: "UTC",
+    });
+  }, [calculo.fechaVencimientoEstimada]);
+
+  function loadDaysFromActiveCase() {
+    const matchDays = activeCase.plazo.match(/(\d{1,2})\s*d[ií]as?/i);
+    if (matchDays?.[1]) {
+      setDiasHabiles(Number.parseInt(matchDays[1], 10));
+      return;
+    }
+    const matchHours = activeCase.plazo.match(/(\d{1,3})\s*h/i);
+    if (matchHours?.[1]) {
+      setDiasHabiles(Math.max(1, Math.ceil(Number.parseInt(matchHours[1], 10) / 24)));
+      return;
+    }
+    setDiasHabiles(5);
+  }
+
   return (
-    <div>
-      <span className="meta">Bandeja de plazos · mesa activa</span>
-      {casos.map((c) => (
-        <div className="alert-row" key={c.id}>
-          <div>
-            <strong>{c.titulo}</strong>
-            <span className="meta">
-              {c.id} · {c.plazo} · {c.vence}
-            </span>
+    <div className="flex flex-col gap-4">
+      <div className="rounded-xl border border-[var(--line-strong)] bg-[var(--bg)] p-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[var(--line)] pb-2.5">
+          <div className="ia-head">
+            <Calculator size={14} />
+            Calculadora de plazos · Art. 148 CPC
           </div>
-          <span className={`tag tag-${c.riesgo.toLowerCase()}`}>{c.riesgo}</span>
+          <button
+            type="button"
+            className="text-xs font-semibold text-[var(--gold)] hover:underline"
+            onClick={loadDaysFromActiveCase}
+          >
+            Usar plazo de {activeCase.id} ({activeCase.plazo})
+          </button>
         </div>
-      ))}
+
+        <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          <label className="block">
+            <span className="meta">Fecha de notificación / cédula</span>
+            <input
+              type="date"
+              className="field mt-1"
+              style={{ padding: "0.5rem 0.75rem", fontSize: "0.86rem" }}
+              value={fechaInicio}
+              onChange={(e) => setFechaInicio(e.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span className="meta">Días hábiles a computar (1–90)</span>
+            <input
+              type="number"
+              min={1}
+              max={90}
+              className="field mt-1"
+              style={{ padding: "0.5rem 0.75rem", fontSize: "0.86rem" }}
+              value={diasHabiles}
+              onChange={(e) => {
+                const n = Number.parseInt(e.target.value, 10);
+                setDiasHabiles(Number.isFinite(n) ? Math.max(1, Math.min(90, n)) : 1);
+              }}
+            />
+          </label>
+        </div>
+
+        <div className="mt-2.5 flex flex-wrap gap-1.5">
+          {[3, 5, 6, 9, 10, 18].map((d) => (
+            <button
+              key={d}
+              type="button"
+              onClick={() => setDiasHabiles(d)}
+              className="rounded-full border px-2.5 py-0.5 text-xs font-semibold transition"
+              style={{
+                borderColor: diasHabiles === d ? "var(--gold)" : "var(--line-strong)",
+                background:
+                  diasHabiles === d
+                    ? "color-mix(in srgb, var(--gold) 16%, transparent)"
+                    : "var(--surface)",
+                color: diasHabiles === d ? "var(--gold-soft)" : "var(--soft)",
+              }}
+            >
+              {d} días hábiles
+            </button>
+          ))}
+        </div>
+
+        <div className="mt-3 rounded-lg border border-[var(--gold)]/40 bg-[var(--surface)] p-3">
+          <span className="meta">Vencimiento orientativo calculado</span>
+          <strong className="mt-1 block text-base capitalize text-[var(--gold-soft)]">
+            {formattedVencimiento} ({calculo.fechaVencimientoEstimada})
+          </strong>
+          <p className="mt-1 text-xs text-[var(--soft)]">
+            Feriados CSJ excluidos en el rango:{" "}
+            {calculo.feriadosExcluidos.length > 0
+              ? calculo.feriadosExcluidos.join(", ")
+              : "ninguno en el tramo"}
+          </p>
+          <p className="mt-1 text-[11px] text-[var(--muted)]">{calculo.nota}</p>
+        </div>
+      </div>
+
+      <div>
+        <span className="meta">Bandeja de plazos · mesa activa</span>
+        {casos.map((c) => (
+          <div className="alert-row" key={c.id}>
+            <div>
+              <button
+                type="button"
+                className="text-left font-bold text-[var(--fg)] hover:text-[var(--gold)]"
+                onClick={() => onSelectCase(c.id)}
+              >
+                {c.titulo}
+              </button>
+              <span className="meta">
+                {c.id} · {c.plazo} · {c.vence}
+              </span>
+            </div>
+            <span className={`tag tag-${c.riesgo.toLowerCase()}`}>{c.riesgo}</span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
@@ -525,3 +787,4 @@ function Finanzas() {
     </div>
   );
 }
+

@@ -1,5 +1,6 @@
 import { useRef, type MouseEvent } from "react";
 import { ArrowUpRight } from "lucide-react";
+import { navigateToWorkspaceTab } from "@/lib/workspace-events";
 
 export function Hero() {
   const ref = useRef<HTMLElement>(null);
@@ -49,10 +50,14 @@ export function Hero() {
           productividad jurídica en una sola plataforma. Criterio humano al final de cada resultado.
         </p>
         <div className="hero-actions">
-          <a href="#contacto" className="btn btn-gold">
-            Solicitar demo
+          <button
+            type="button"
+            className="btn btn-gold"
+            onClick={() => navigateToWorkspaceTab("ia")}
+          >
+            Consultar IA jurídica
             <ArrowUpRight size={18} />
-          </a>
+          </button>
           <a href="#apps" className="btn btn-ghost">
             Ver aplicaciones
           </a>
@@ -60,21 +65,33 @@ export function Hero() {
       </div>
 
       <div className="spatial">
-        <article className="visor visor-a">
+        <button
+          type="button"
+          className="visor visor-a text-left transition hover:border-[var(--gold)]/60"
+          onClick={() => navigateToWorkspaceTab("casos", "DEMO-1842")}
+        >
           <span>Expediente activo</span>
           <strong>DEMO-1842</strong>
           <p>Cobro de guaraníes · contestación en 6 días hábiles. Art. 148 CPC.</p>
-        </article>
-        <article className="visor visor-b">
+        </button>
+        <button
+          type="button"
+          className="visor visor-b text-left transition hover:border-[var(--gold)]/60"
+          onClick={() => navigateToWorkspaceTab("ia")}
+        >
           <span>IA jurídica</span>
           <strong>Fuentes oficiales</strong>
           <p>BACN, Corte Suprema y Poder Judicial. Simulación de apoyo, no un dictamen.</p>
-        </article>
-        <article className="visor visor-c">
+        </button>
+        <button
+          type="button"
+          className="visor visor-c text-left transition hover:border-[var(--gold)]/60"
+          onClick={() => navigateToWorkspaceTab("docs")}
+        >
           <span>Reserva</span>
           <strong>Privado por defecto</strong>
           <p>El expediente lo ve quien lo creó. Se comparte solo con autorización expresa.</p>
-        </article>
+        </button>
       </div>
     </section>
   );

@@ -8,17 +8,28 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { onAuthStateChanged, signInWithPopup, signOut, type User } from "firebase/auth";
+import {
+  GoogleAuthProvider,
+  onAuthStateChanged,
+  signInWithPopup,
+  signOut,
+  type User,
+} from "firebase/auth";
 import { auth, googleAuthProvider } from "@/lib/firebase";
 import { ensureUserProfile } from "@/lib/lexia-firestore";
+
+let cachedAccessToken: string | null = null;
+let isSigningIn = false;
 
 interface FirebaseContextValue {
   user: User | null;
   authReady: boolean;
   authBusy: boolean;
   authError: string | null;
+  workspaceAccessToken: string | null;
   signInWithGoogle: () => Promise<User | null>;
   signOutUser: () => Promise<void>;
+  clearWorkspaceToken: () => void;
 }
 
 const FirebaseContext = createContext<FirebaseContextValue | undefined>(undefined);
@@ -28,15 +39,24 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const [authReady, setAuthReady] = useState(false);
   const [authBusy, setAuthBusy] = useState(false);
   const [authError, setAuthError] = useState<string | null>(null);
+  const [workspaceAccessToken, setWorkspaceAccessToken] = useState<string | null>(
+    () => cachedAccessToken,
+  );
 
   useEffect(() => {
     const unsubscribe = onAuthStateChanged(auth, (nextUser) => {
       setUser(nextUser);
       setAuthReady(true);
       if (nextUser) {
+        if (!isSigningIn && !cachedAccessToken) {
+          setWorkspaceAccessToken(null);
+        }
         void ensureUserProfile(nextUser).catch((err) => {
           console.error("Failed to sync user profile:", err);
         });
+      } else {
+        cachedAccessToken = null;
+        setWorkspaceAccessToken(null);
       }
     });
     return unsubscribe;
@@ -45,8 +65,13 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle = useCallback(async () => {
     setAuthBusy(true);
     setAuthError(null);
+    isSigningIn = true;
     try {
       const result = await signInWithPopup(auth, googleAuthProvider);
+      const credential = GoogleAuthProvider.credentialFromResult(result);
+      const token = credential?.accessToken ?? null;
+      cachedAccessToken = token;
+      setWorkspaceAccessToken(token);
       await ensureUserProfile(result.user);
       return result.user;
     } catch (error) {
@@ -54,6 +79,7 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
       setAuthError(message);
       return null;
     } finally {
+      isSigningIn = false;
       setAuthBusy(false);
     }
   }, []);
@@ -63,6 +89,8 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     setAuthError(null);
     try {
       await signOut(auth);
+      cachedAccessToken = null;
+      setWorkspaceAccessToken(null);
     } catch (error) {
       const message = error instanceof Error ? error.message : "No se pudo cerrar sesión.";
       setAuthError(message);
@@ -71,16 +99,32 @@ export function FirebaseProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  const clearWorkspaceToken = useCallback(() => {
+    cachedAccessToken = null;
+    setWorkspaceAccessToken(null);
+  }, []);
+
   const value = useMemo<FirebaseContextValue>(
     () => ({
       user,
       authReady,
       authBusy,
       authError,
+      workspaceAccessToken,
       signInWithGoogle,
       signOutUser,
+      clearWorkspaceToken,
     }),
-    [user, authReady, authBusy, authError, signInWithGoogle, signOutUser],
+    [
+      user,
+      authReady,
+      authBusy,
+      authError,
+      workspaceAccessToken,
+      signInWithGoogle,
+      signOutUser,
+      clearWorkspaceToken,
+    ],
   );
 
   return <FirebaseContext.Provider value={value}>{children}</FirebaseContext.Provider>;

@@ -42,11 +42,10 @@ export function Legal() {
           </summary>
           <div className="acc-body">
             <p>
-              La aplicación y plataforma web LexIA Paraguay, accesible en www.lexiapy.com y en
-              https://asistente-juridico-paraguayo-lexiapy.base44.app/, es titularidad y responsabilidad
-              del Abg. Cristhian Paranderi (C.I. 4.556.546, RUC 4556546-5), con domicilio en Félix
-              Trujillo, Barrio Zeballos Cué, Asunción, teléfono +595 983 649 896 y correo
-              abgparanderi1@gmail.com.
+              La aplicación y plataforma web LexIA Paraguay, accesible en www.lexiapy.com, es
+              titularidad y responsabilidad del Abg. Cristhian Paranderi (C.I. 4.556.546, RUC
+              4556546-5), con domicilio en Félix Trujillo, Barrio Zeballos Cué, Asunción, teléfono
+              +595 983 649 896 y correo abgparanderi1@gmail.com.
             </p>
             <p>
               El registro, acceso o utilización atribuye la condición de Usuario e implica la lectura y

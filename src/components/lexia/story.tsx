@@ -7,6 +7,7 @@ import {
   listUserDemoRequests,
   type SavedDemoRequest,
 } from "@/lib/lexia-firestore";
+import { navigateToWorkspaceTab } from "@/lib/workspace-events";
 
 export function About() {
   return (
@@ -38,18 +39,18 @@ export function About() {
               Asunción. Cada función nace de un problema real del trabajo forense paraguayo.
             </p>
             <div className="pills">
-              <a className="pill" href="#apps">
+              <button type="button" className="pill" onClick={() => navigateToWorkspaceTab("ia")}>
                 Chat IA
-              </a>
-              <a className="pill" href="#plataforma">
+              </button>
+              <button type="button" className="pill" onClick={() => navigateToWorkspaceTab("alertas")}>
                 Calculadora de plazos
-              </a>
-              <a className="pill" href="#plataforma">
+              </button>
+              <button type="button" className="pill" onClick={() => navigateToWorkspaceTab("casos")}>
                 Visor de expedientes
-              </a>
-              <a className="pill" href="#apps">
+              </button>
+              <button type="button" className="pill" onClick={() => navigateToWorkspaceTab("docs")}>
                 Redactor judicial
-              </a>
+              </button>
             </div>
             <a href="#contacto" className="btn btn-ink">
               Contacto
@@ -106,7 +107,7 @@ export function Testimonials() {
 
 export function Contact() {
   const { user, authReady, authBusy, signInWithGoogle } = useFirebaseAuth();
-  const [sent, setSent] = useState(false);
+  const [whatsappUrl, setWhatsappUrl] = useState<string | null>(null);
   const [savedNotice, setSavedNotice] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [savedRequests, setSavedRequests] = useState<SavedDemoRequest[]>([]);
@@ -152,9 +153,8 @@ export function Contact() {
 
     const text = `Hola, soy ${nombre} (${estudio}). Quiero una demo privada de LexIA Paraguay.\nEmail: ${email}\n${mensaje}`;
     const url = `https://wa.me/595983649896?text=${encodeURIComponent(text)}`;
-    setSent(true);
+    setWhatsappUrl(url);
     setSubmitting(false);
-    window.open(url, "_blank", "noopener,noreferrer");
   }
 
   return (
@@ -175,7 +175,9 @@ export function Contact() {
             <MessageCircle size={18} />
             <div>
               <span>WhatsApp</span>
-              <a href="https://wa.me/595983649896">+595 983 649 896</a>
+              <a href="https://wa.me/595983649896" target="_blank" rel="noreferrer">
+                +595 983 649 896
+              </a>
             </div>
           </div>
           <div className="contact-line">
@@ -232,11 +234,16 @@ export function Contact() {
             <textarea className="area" name="mensaje" required maxLength={1500} style={{ marginTop: 6 }} />
           </label>
           <button type="submit" className="btn btn-gold" disabled={submitting}>
-            {submitting ? "Enviando..." : "Solicitar demo privada"}
+            {submitting ? "Preparando..." : "Solicitar demo privada"}
           </button>
-          <a className="btn btn-wa" href="https://wa.me/595983649896" target="_blank" rel="noreferrer">
+          <a
+            className="btn btn-wa"
+            href={whatsappUrl ?? "https://wa.me/595983649896"}
+            target="_blank"
+            rel="noreferrer"
+          >
             <MessageCircle size={18} />
-            Escribir por WhatsApp
+            {whatsappUrl ? "Enviar solicitud preparada por WhatsApp" : "Escribir por WhatsApp"}
           </a>
           {!user && authReady ? (
             <button
@@ -254,15 +261,15 @@ export function Contact() {
               {savedNotice}
             </p>
           ) : null}
-          {sent ? (
+          {whatsappUrl ? (
             <p className="fine" role="status">
-              Se abrió WhatsApp con su solicitud. Si el navegador lo bloqueó, use el botón verde.
+              Su mensaje quedó preparado en el botón verde de WhatsApp para enviarlo con un toque.
             </p>
           ) : (
             <p className="fine">
               {user
-                ? "La solicitud se guarda en su cuenta privada y se abre en WhatsApp."
-                : "La solicitud se envía por WhatsApp al responsable de la plataforma."}
+                ? "La solicitud se guarda en su cuenta privada y prepara el envío por WhatsApp."
+                : "La solicitud prepara el mensaje directo por WhatsApp al responsable de la plataforma."}
             </p>
           )}
           {savedRequests.length > 0 ? (

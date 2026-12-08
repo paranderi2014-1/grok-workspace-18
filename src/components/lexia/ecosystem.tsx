@@ -1,5 +1,16 @@
 import { type MouseEvent } from "react";
+import { ArrowUpRight } from "lucide-react";
 import { APPS } from "@/lib/lexia-data";
+import { navigateToWorkspaceTab, type DashboardTab } from "@/lib/workspace-events";
+
+const TONE_TO_TAB: Record<string, DashboardTab> = {
+  gold: "ia",
+  navy: "casos",
+  black: "docs",
+  platinum: "forms",
+  violet: "ia",
+  copper: "finanzas",
+};
 
 function onMove(e: MouseEvent<HTMLElement>) {
   if (window.matchMedia("(pointer: coarse)").matches) return;
@@ -125,23 +136,34 @@ export function Ecosystem() {
           clientes, redacción y dirección. Misma reserva. Mismo criterio.
         </p>
         <div className="cards">
-          {APPS.map((app, i) => (
-            <article
-              key={app.name}
-              className={`tilt reveal reveal-d${(i % 3) + 1}`}
-              onMouseMove={onMove}
-              onMouseLeave={onLeave}
-            >
-              <div className={`product tone-${app.tone}`}>
-                <header>
-                  <div className="role">{app.role}</div>
-                  <h3>{app.name}</h3>
-                </header>
-                <Face tone={app.tone} />
-                <p className="blurb">{app.blurb}</p>
-              </div>
-            </article>
-          ))}
+          {APPS.map((app, i) => {
+            const targetTab = TONE_TO_TAB[app.tone] ?? "casos";
+            return (
+              <article
+                key={app.name}
+                className={`tilt reveal reveal-d${(i % 3) + 1}`}
+                onMouseMove={onMove}
+                onMouseLeave={onLeave}
+              >
+                <div className={`product tone-${app.tone}`}>
+                  <header>
+                    <div className="role">{app.role}</div>
+                    <h3>{app.name}</h3>
+                  </header>
+                  <Face tone={app.tone} />
+                  <p className="blurb">{app.blurb}</p>
+                  <button
+                    type="button"
+                    onClick={() => navigateToWorkspaceTab(targetTab)}
+                    className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full border border-current/25 px-3 py-1 text-xs font-bold opacity-90 transition hover:opacity-100"
+                  >
+                    Abrir en mesa
+                    <ArrowUpRight size={13} />
+                  </button>
+                </div>
+              </article>
+            );
+          })}
         </div>
       </div>
     </section>

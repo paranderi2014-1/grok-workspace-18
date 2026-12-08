@@ -1,7 +1,9 @@
 {
   "name": "LexIA Paraguay",
   "description": "Plataforma de inteligencia jurídica y consulta documental oficial para operadores del derecho en la República del Paraguay.",
-  "requestFramePermissions": [],
+  "requestFramePermissions": [
+    "microphone"
+  ],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
   ]

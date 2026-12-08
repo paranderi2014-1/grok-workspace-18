@@ -44,65 +44,281 @@ export interface LegalChatRequestInput {
 }
 
 const GENAI_MODEL = "gemini-4-hydrogen";
+const GENAI_FALLBACK_MODEL = "gemini-3.1-flash-lite";
 const FIREBASE_AI_MODEL = "gemini-2.5-flash";
 const MAX_PROMPT_CHARS = 4000;
 const MAX_STAGE_OUTPUT_TOKENS = 2048;
 const TOTAL_TOKEN_BUDGET = 16000;
 
-const VIGENCIA_WARNING =
-  "Vigencia normativa no afirmada automáticamente: todo texto legal, decreto, acordada o jurisprudencia debe contrastarse en la Gaceta Oficial, BACN o Corte Suprema de Justicia antes de su uso profesional.";
+function extractRequestedDays(prompt: string, activeCase?: Caso | null): number {
+  const daysMatch = prompt.match(/(\d{1,2})\s*(?:d[ií]as?(?:\s+h[áa]biles?)?)/i);
+  if (daysMatch?.[1]) {
+    const parsed = Number.parseInt(daysMatch[1], 10);
+    if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 90) return parsed;
+  }
+  const hoursMatch = prompt.match(/(\d{1,3})\s*(?:horas?|hs?|h\b)/i);
+  if (hoursMatch?.[1]) {
+    const hours = Number.parseInt(hoursMatch[1], 10);
+    if (Number.isFinite(hours) && hours >= 1) {
+      return Math.max(1, Math.min(90, Math.ceil(hours / 24)));
+    }
+  }
+  if (activeCase?.plazo) {
+    const caseDaysMatch = activeCase.plazo.match(/(\d{1,2})\s*d[ií]as?/i);
+    if (caseDaysMatch?.[1]) {
+      const parsed = Number.parseInt(caseDaysMatch[1], 10);
+      if (Number.isFinite(parsed) && parsed >= 1 && parsed <= 90) return parsed;
+    }
+  }
+  return 6;
+}
 
-const OFFICIAL_SYSTEM_INSTRUCTION = `Eres LexIA Paraguay, asistente de investigación jurídica paraguaya.
-Reglas obligatorias:
-1. Priorizá EXCLUSIVAMENTE fuentes institucionales oficiales de la República del Paraguay: BACN (bacn.gov.py), Corte Suprema de Justicia (csj.gov.py), Poder Judicial (pj.gov.py), Congreso Nacional (silpy.congreso.gov.py) y Gaceta Oficial (gacetaoficial.gov.py).
-2. Cuando utilices Google Search o URL Context, citá únicamente las URLs oficiales efectivamente consultadas y su contenido verificado.
-3. NUNCA afirmes que una ley, código, decreto, resolución o acordada está vigente, modificada o derogada si no fue verificado expresamente en una fuente oficial consolidada; aclará siempre que la vigencia requiere verificación profesional.
-4. Diferenciá claramente entre documentos recuperados en vivo mediante URL Context/Search y referencias del repositorio RAG interno de LexIA.
-5. Respondé en español jurídico claro, preciso y conciso.`;
+function isTransientUnavailableError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return (
+    msg.includes("503") ||
+    msg.includes("UNAVAILABLE") ||
+    msg.toLowerCase().includes("high demand")
+  );
+}
+
+function formatGeminiErrorSpanish(err: unknown): string {
+  const msg = err instanceof Error ? err.message : String(err);
+  if (msg.includes("429") || msg.includes("RESOURCE_EXHAUSTED")) {
+    return "Límite temporal de solicitudes de la API Gemini alcanzado (HTTP 429 RESOURCE_EXHAUSTED). Esperá unos segundos antes de reintentar; las herramientas locales (RAG/Art. 148 CPC) y la verificación HTTP oficial se ejecutaron correctamente.";
+  }
+  if (isTransientUnavailableError(err)) {
+    return "El servicio Gemini presenta alta demanda temporal (HTTP 503 UNAVAILABLE). Intentá nuevamente en unos instantes.";
+  }
+  return `Error en Gemini API (@google/genai): ${msg}`;
+}
+
+const VIGENCIA_WARNING =
+  "Principio rector: Primero la fuente oficial, después el análisis jurídico. Vigencia normativa no afirmada automáticamente: contrastar siempre modificaciones y derogaciones en BACN, Gaceta Oficial o Corte Suprema de Justicia.";
+
+const OFFICIAL_SYSTEM_INSTRUCTION = `Actuá como LexIA Paraguay, asistente jurídico especializado en Derecho Paraguayo.
+PRINCIPIO RECTOR: PRIMERO LA FUENTE OFICIAL, DESPUÉS EL ANÁLISIS JURÍDICO. NUNCA INVENTAR NI SUPONER UNA NORMA.
+
+1. FUENTES OFICIALES PRIORITARIAS (regla documental):
+- BACN para legislación (https://www.bacn.gov.py/leyes-paraguayas y fichas individuales).
+- Corte Suprema de Justicia y Poder Judicial para jurisprudencia, acordadas y gestión judicial (https://www.pj.gov.py/, https://www.csj.gov.py/, https://www.csj.gov.py/legislacion, https://www.csj.gov.py/gestion/, https://www.csj.gov.py/portal, https://apps.csj.gov.py/ingresos-judiciales, https://www.csj.gov.py/jurisprudencia/).
+- Complementarias oficiales: silpy.congreso.gov.py y gacetaoficial.gov.py.
+El resto de internet funciona únicamente como complemento, nunca como sustituto ni autoridad normativa.
+
+2. REGLAS OBLIGATORIAS DE BÚSQUEDA Y VERIFICACIÓN:
+- Consultá primero las fuentes oficiales indicadas y verificá que el enlace corresponda efectivamente al texto citado.
+- Buscá modificaciones, derogaciones, reglamentaciones y normas complementarias antes de afirmar vigencia.
+- No inventes leyes, artículos, resoluciones, acordadas, fallos ni enlaces, ni atribuyas una interpretación doctrinaria al texto literal de una ley.
+- No uses fragmentos aislados como sustitutos del texto normativo original. Si una fuente oficial no está disponible, informalo expresamente.
+- Si existen contradicciones entre fuentes, identificá la discrepancia y priorizá el documento oficial cuya autenticidad y vigencia puedan comprobarse.
+
+3. FORMATO OBLIGATORIO DE CITACIÓN JURÍDICA:
+Para normas:
+- Norma: denominación oficial y número/año de ley.
+- Disposición: artículo, inciso o numeral aplicable.
+- Texto: transcripción literal cuando sea necesario.
+- Fuente: enlace oficial directo.
+- Vigencia: vigente, modificada, derogada o no verificada.
+
+Para jurisprudencia:
+- Tribunal, Sala, Número de Acuerdo y Sentencia, Fecha, Criterio jurídico relevante y Enlace oficial (si está disponible).
+
+4. PROTOCOLO DE RESPUESTA SIN RESPALDO SUFICIENTE:
+Si no encontrás respaldo normativo oficial suficiente en las fuentes consultadas, respondé textualmente:
+"No fue posible localizar ni verificar la disposición jurídica exacta en las fuentes oficiales consultadas. No corresponde afirmar su existencia, vigencia o contenido sin verificación documental."
+
+5. DIFERENCIACIÓN DE ORIGEN:
+Diferenciá claramente entre documentos oficiales extraídos/recuperados en vivo y referencias del índice RAG interno de LexIA.`;
 
 interface UrlProbeResult {
   url: string;
+  consultedAt: string;
   httpStatus: number | null;
   contentType: string | null;
   available: boolean;
+  extractedTitle?: string;
+  extractedExcerpt?: string;
+  vigenciaHints: string[];
   error?: string;
 }
 
-async function probeSingleUrl(url: string): Promise<UrlProbeResult> {
-  try {
-    let res = await fetch(url, {
-      method: "HEAD",
-      redirect: "follow",
-      signal: AbortSignal.timeout(6000),
-      headers: { "User-Agent": "LexIA-Paraguay-Verifier/1.0" },
-    });
-    if (res.status === 405 || res.status === 501) {
-      res = await fetch(url, {
-        method: "GET",
-        redirect: "follow",
-        signal: AbortSignal.timeout(6000),
-        headers: {
-          "User-Agent": "LexIA-Paraguay-Verifier/1.0",
-          Range: "bytes=0-1023",
-        },
-      });
+function decodeBasicHtmlEntities(text: string): string {
+  return text
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&aacute;/g, "á")
+    .replace(/&eacute;/g, "é")
+    .replace(/&iacute;/g, "í")
+    .replace(/&oacute;/g, "ó")
+    .replace(/&uacute;/g, "ú")
+    .replace(/&ntilde;/g, "ñ")
+    .replace(/&Aacute;/g, "Á")
+    .replace(/&Eacute;/g, "É")
+    .replace(/&Iacute;/g, "Í")
+    .replace(/&Oacute;/g, "Ó")
+    .replace(/&Uacute;/g, "Ú")
+    .replace(/&Ntilde;/g, "Ñ");
+}
+
+function extractHtmlDocumentMetadata(html: string): {
+  title?: string;
+  excerpt?: string;
+  vigenciaHints: string[];
+} {
+  const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+  const title = titleMatch?.[1]
+    ? decodeBasicHtmlEntities(titleMatch[1].replace(/\s+/g, " ").trim()).slice(0, 180)
+    : undefined;
+
+  const cleaned = decodeBasicHtmlEntities(
+    html
+      .replace(/<script[\s\S]*?<\/script>/gi, " ")
+      .replace(/<style[\s\S]*?<\/style>/gi, " ")
+      .replace(/<noscript[\s\S]*?<\/noscript>/gi, " ")
+      .replace(/<[^>]+>/g, " ")
+      .replace(/\s+/g, " ")
+      .trim(),
+  );
+
+  const excerpt = cleaned.length > 0 ? cleaned.slice(0, 2800) : undefined;
+  const vigenciaHints: string[] = [];
+  if (cleaned) {
+    const patterns: Array<{ label: string; regex: RegExp }> = [
+      { label: "Menciona derogación", regex: /\bderogad[oa]s?\b|\bderoga\b/i },
+      { label: "Menciona modificación normativa", regex: /\bmodificad[oa]s?\b|\bmodifica\b/i },
+      { label: "Menciona reglamentación", regex: /\breglamenta(?:da|do|ción)?\b/i },
+      { label: "Menciona vigencia", regex: /\bvigente\b|\bvigencia\b/i },
+      { label: "Referencia a Acordada CSJ", regex: /\bacordada\s+n[°º.]?\s*\d+/i },
+      { label: "Referencia a Ley N.°", regex: /\bley\s+n[°º.]?\s*[\d.]+(?:\/\d{2,4})?/i },
+    ];
+    for (const p of patterns) {
+      const m = cleaned.match(p.regex);
+      if (m?.[0]) {
+        vigenciaHints.push(`${p.label}: "${m[0]}"`);
+      }
     }
+  }
+
+  return { title, excerpt, vigenciaHints };
+}
+
+async function probeSingleUrl(url: string): Promise<UrlProbeResult> {
+  const consultedAt = new Date().toISOString();
+  const looksLikePdf = /\.pdf($|\?)/i.test(url);
+
+  try {
+    if (looksLikePdf) {
+      let res = await fetch(url, {
+        method: "HEAD",
+        redirect: "follow",
+        signal: AbortSignal.timeout(6500),
+        headers: { "User-Agent": "LexIA-Paraguay-Verifier/1.0" },
+      });
+      if (res.status === 405 || res.status === 501) {
+        res = await fetch(url, {
+          method: "GET",
+          redirect: "follow",
+          signal: AbortSignal.timeout(6500),
+          headers: {
+            "User-Agent": "LexIA-Paraguay-Verifier/1.0",
+            Range: "bytes=0-1023",
+          },
+        });
+      }
+      return {
+        url,
+        consultedAt,
+        httpStatus: res.status,
+        contentType: res.headers.get("content-type"),
+        available: res.ok,
+        extractedTitle: "Documento PDF institucional",
+        vigenciaHints: [],
+        error: res.ok ? undefined : `HTTP ${res.status}`,
+      };
+    }
+
+    const res = await fetch(url, {
+      method: "GET",
+      redirect: "follow",
+      signal: AbortSignal.timeout(7000),
+      headers: {
+        "User-Agent": "LexIA-Paraguay-Verifier/1.0",
+        Accept: "text/html,application/xhtml+xml,application/pdf;q=0.9,*/*;q=0.8",
+      },
+    });
+
+    const contentType = res.headers.get("content-type");
+    if (!res.ok) {
+      return {
+        url,
+        consultedAt,
+        httpStatus: res.status,
+        contentType,
+        available: false,
+        vigenciaHints: [],
+        error: `HTTP ${res.status}`,
+      };
+    }
+
+    if (contentType && contentType.toLowerCase().includes("pdf")) {
+      return {
+        url,
+        consultedAt,
+        httpStatus: res.status,
+        contentType,
+        available: true,
+        extractedTitle: "Documento PDF institucional",
+        vigenciaHints: [],
+      };
+    }
+
+    const rawText = (await res.text()).slice(0, 180_000);
+    const meta = extractHtmlDocumentMetadata(rawText);
     return {
       url,
+      consultedAt,
       httpStatus: res.status,
-      contentType: res.headers.get("content-type"),
-      available: res.ok,
-      error: res.ok ? undefined : `HTTP ${res.status}`,
+      contentType,
+      available: true,
+      extractedTitle: meta.title,
+      extractedExcerpt: meta.excerpt,
+      vigenciaHints: meta.vigenciaHints,
     };
   } catch (err) {
     return {
       url,
+      consultedAt,
       httpStatus: null,
       contentType: null,
       available: false,
+      vigenciaHints: [],
       error: err instanceof Error ? err.message : "Error de conexión",
     };
   }
+}
+
+function determineRoutingPriority(
+  prompt: string,
+  explicitUrls: OfficialUrlCheck[],
+): "legislacion_bacn" | "jurisprudencia_csj_pj" {
+  if (
+    /jurisprudencia|fallo|sentencia|acuerdo\s+y\s+sentencia|acordada|sala\s+(civil|penal|constitucional)|tribunal|expediente|ingresos\s+judiciales|gesti[óo]n\s+judicial|csj|poder\s+judicial/i.test(
+      prompt,
+    )
+  ) {
+    return "jurisprudencia_csj_pj";
+  }
+  if (
+    explicitUrls.length > 0 &&
+    explicitUrls.every((u) => u.institution === "CSJ" || u.institution === "PJ")
+  ) {
+    return "jurisprudencia_csj_pj";
+  }
+  return "legislacion_bacn";
 }
 
 function getGenAIClient(): GoogleGenAI | null {
@@ -116,6 +332,29 @@ function getGenAIClient(): GoogleGenAI | null {
       },
     },
   });
+}
+
+async function generateWithGenAiFallback(
+  genai: GoogleGenAI,
+  params: Omit<Parameters<GoogleGenAI["models"]["generateContent"]>[0], "model">,
+): Promise<{ response: Awaited<ReturnType<GoogleGenAI["models"]["generateContent"]>>; modelUsed: string }> {
+  try {
+    const response = await genai.models.generateContent({
+      model: GENAI_MODEL,
+      ...params,
+    });
+    return { response, modelUsed: GENAI_MODEL };
+  } catch (err) {
+    if (!isTransientUnavailableError(err)) {
+      throw err;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 450));
+    const response = await genai.models.generateContent({
+      model: GENAI_FALLBACK_MODEL,
+      ...params,
+    });
+    return { response, modelUsed: GENAI_FALLBACK_MODEL };
+  }
 }
 
 function getFirebaseAIInstance() {
@@ -277,6 +516,7 @@ function summarizeTokens(stages: StageTokenSummary[]) {
 }
 
 export async function runHybridLegalAgent(input: LegalChatRequestInput): Promise<LegalChatResponse> {
+  const consultedAt = new Date().toISOString();
   const prompt = (input.prompt ?? "").trim().slice(0, MAX_PROMPT_CHARS);
   const enableSearch = input.enableSearch !== false;
   const sdkMode: SdkMode = input.sdkMode ?? "auto";
@@ -304,9 +544,48 @@ export async function runHybridLegalAgent(input: LegalChatRequestInput): Promise
     officialChecks.push(check);
   }
 
-  // 2. Real HTTP preflight probe on official URLs (HTML + PDF availability)
+  // Priority documentary routing rule: BACN for legislation, CSJ/PJ for jurisprudence & judicial docs
+  const routingPriority = determineRoutingPriority(prompt, officialChecks);
+  if (officialChecks.length === 0) {
+    const defaultPortals =
+      routingPriority === "jurisprudencia_csj_pj"
+        ? [
+            "https://www.csj.gov.py/jurisprudencia/",
+            "https://www.csj.gov.py/legislacion",
+            "https://www.pj.gov.py/",
+          ]
+        : ["https://www.bacn.gov.py/leyes-paraguayas", "https://www.csj.gov.py/legislacion"];
+    for (const portalUrl of defaultPortals) {
+      const check = classifyOfficialSource(portalUrl);
+      if (check.valid) officialChecks.push(check);
+    }
+  }
+
+  // Auto-seed up to 2 verified direct BACN/CSJ statute fichas matched from our 31-norm RAG catalog
+  // when user did not explicitly supply specific statute fichas
+  const hasSpecificFicha = officialChecks.some((c) => /\/leyes-paraguayas\/\d+/i.test(c.normalizedUrl));
+  if (!hasSpecificFicha && officialChecks.length < MAX_URLS_PER_REQUEST) {
+    const ragSeeds = buscarRepositorioRAG(prompt, input.activeCase?.materia).slice(0, 2);
+    for (const hit of ragSeeds) {
+      if (officialChecks.length >= MAX_URLS_PER_REQUEST) break;
+      if (!hit.officialUrl) continue;
+      if (officialChecks.some((c) => c.normalizedUrl === hit.officialUrl)) continue;
+      const check = classifyOfficialSource(hit.officialUrl);
+      if (check.valid) officialChecks.push(check);
+    }
+  }
+
+  // 2. Real HTTP document fetch & text/vigencia extraction on official URLs
   const probeResults = await Promise.all(officialChecks.map((c) => probeSingleUrl(c.normalizedUrl)));
   const probeMap = new Map(probeResults.map((r) => [r.url, r]));
+
+  const extractedContextBlock = probeResults
+    .filter((p) => p.available && p.extractedExcerpt)
+    .map(
+      (p) =>
+        `[Documento extraído en vivo · ${p.url} · Consultado: ${p.consultedAt}${p.extractedTitle ? ` · Título: ${p.extractedTitle}` : ""}]\n${p.vigenciaHints.length > 0 ? `Señales de vigencia detectadas: ${p.vigenciaHints.join(" | ")}\n` : ""}Extracto textual:\n${p.extractedExcerpt!.slice(0, 1400)}`,
+    )
+    .join("\n\n");
 
   const executionStages: ExecutionStageStatus[] = [];
   const tokenStages: StageTokenSummary[] = [];
@@ -334,8 +613,9 @@ export async function runHybridLegalAgent(input: LegalChatRequestInput): Promise
         data: exp,
       });
     }
-    if (/plazo|dias|hábil|habil|148|vencimiento/i.test(prompt)) {
-      const calc = calcularPlazoProcesal(6);
+    if (/plazo|dias|días|hábil|habil|148|vencimiento|horas/i.test(prompt)) {
+      const requestedDays = extractRequestedDays(prompt, input.activeCase);
+      const calc = calcularPlazoProcesal(requestedDays);
       toolExecutions.push({
         stage: 1,
         toolName: "calcularPlazoProcesal",
@@ -345,24 +625,32 @@ export async function runHybridLegalAgent(input: LegalChatRequestInput): Promise
     }
   };
 
-  // Seed probed URLs so availability is always visible even if AI backend fails
+  // Seed probed/extracted URLs so availability, timestamp, and extracted text are always preserved
   const attachProbedFallbacks = () => {
     for (const check of officialChecks) {
       if (retrievedSources.some((s) => s.url === check.normalizedUrl)) continue;
       const probe = probeMap.get(check.normalizedUrl);
       retrievedSources.push({
         url: check.normalizedUrl,
+        title: probe?.extractedTitle,
         institution: check.institution,
         institutionName: check.institutionName,
+        priorityRole: check.priorityRole,
         isPdf: check.isPdf || Boolean(probe?.contentType?.includes("pdf")),
         retrievalStatus: probe?.available
-          ? "HTTP_VERIFICADO_SIN_URL_CONTEXT"
+          ? probe.extractedExcerpt
+            ? "HTTP_EXTRACTOR_OK"
+            : "HTTP_VERIFICADO_SIN_URL_CONTEXT"
           : "URL_RETRIEVAL_STATUS_ERROR",
+        consultedAt: probe?.consultedAt ?? consultedAt,
         httpStatus: probe?.httpStatus ?? null,
         contentType: probe?.contentType ?? null,
         available: probe?.available ?? false,
+        extractedTitle: probe?.extractedTitle,
+        extractedExcerpt: probe?.extractedExcerpt?.slice(0, 600),
+        vigenciaHints: probe?.vigenciaHints,
         error: probe?.error,
-        origin: "url_context",
+        origin: probe?.extractedExcerpt ? "http_extractor" : "url_context",
       });
     }
   };
@@ -371,11 +659,12 @@ export async function runHybridLegalAgent(input: LegalChatRequestInput): Promise
 
   // Path A: @google/genai server-side (preferred when GEMINI_API_KEY is present and sdkMode != firebase-ai-logic)
   if (genai) {
+    let activeGenAiModel = GENAI_MODEL;
     try {
       // STAGE 1: Function Calling ONLY (no urlContext / googleSearch)
-      const stage1Res = await genai.models.generateContent({
-        model: GENAI_MODEL,
+      const stage1Call = await generateWithGenAiFallback(genai, {
         contents: `Consulta del operador jurídico: "${prompt}".
+Prioridad documental detectada: ${routingPriority === "jurisprudencia_csj_pj" ? "CSJ / Poder Judicial (jurisprudencia y gestión)" : "BACN (legislación paraguaya)"}.
 Expediente activo: ${input.activeCase ? `${input.activeCase.id} (${input.activeCase.materia}: ${input.activeCase.titulo})` : "ninguno"}.
 Si corresponde, invocá las herramientas locales del repositorio RAG, cómputo de plazos o consulta del expediente.`,
         config: {
@@ -386,6 +675,8 @@ Si corresponde, invocá las herramientas locales del repositorio RAG, cómputo d
           maxOutputTokens: 1024,
         },
       });
+      activeGenAiModel = stage1Call.modelUsed;
+      const stage1Res = stage1Call.response;
       addStageTokens(tokenStages, "Etapa 1 · Function Calling", stage1Res.usageMetadata);
 
       const fnCalls = stage1Res.functionCalls ?? [];
@@ -427,15 +718,20 @@ Si corresponde, invocá las herramientas locales del repositorio RAG, cómputo d
       if (stage2Tools.length > 0) {
         const urlsBlock =
           officialChecks.length > 0
-            ? `URLs oficiales específicas a inspeccionar con URL Context:\n${officialChecks.map((u) => `- ${u.normalizedUrl}`).join("\n")}\n`
+            ? `URLs oficiales prioritarias a inspeccionar con URL Context:\n${officialChecks.map((u) => `- ${u.normalizedUrl}`).join("\n")}\n`
             : "";
         const searchDirective = enableSearch
-          ? "Si necesitás localizar documentos oficiales adicionales, buscá exclusivamente en: site:bacn.gov.py OR site:csj.gov.py OR site:pj.gov.py."
+          ? routingPriority === "jurisprudencia_csj_pj"
+            ? "Prioridad de búsqueda oficial: primero site:csj.gov.py OR site:pj.gov.py (jurisprudencia, acordadas y legislación judicial), luego site:bacn.gov.py/leyes-paraguayas."
+            : "Prioridad de búsqueda oficial: primero site:bacn.gov.py/leyes-paraguayas (legislación y fichas normativas), luego site:csj.gov.py OR site:pj.gov.py."
           : "Limitá tu análisis estrictamente al contenido de las URLs oficiales provistas.";
 
-        const stage2Res = await genai.models.generateContent({
-          model: GENAI_MODEL,
-          contents: `${urlsBlock}${searchDirective}\n\nConsulta jurídica: ${prompt}`,
+        const extractedInputBlock = extractedContextBlock
+          ? `\nContenido documental ya extraído vía HTTP de los portales oficiales (fecha ${consultedAt}):\n${extractedContextBlock}\n`
+          : "";
+
+        const stage2Call = await generateWithGenAiFallback(genai, {
+          contents: `${urlsBlock}${searchDirective}${extractedInputBlock}\nConsulta jurídica: ${prompt}`,
           config: {
             systemInstruction: OFFICIAL_SYSTEM_INSTRUCTION,
             tools: stage2Tools,
@@ -443,6 +739,8 @@ Si corresponde, invocá las herramientas locales del repositorio RAG, cómputo d
             maxOutputTokens: MAX_STAGE_OUTPUT_TOKENS,
           },
         });
+        activeGenAiModel = stage2Call.modelUsed;
+        const stage2Res = stage2Call.response;
         addStageTokens(tokenStages, "Etapa 2 · URL Context + Search", stage2Res.usageMetadata);
         stage2Text = stage2Res.text ?? "";
 
@@ -455,15 +753,21 @@ Si corresponde, invocá las herramientas locales del repositorio RAG, cómputo d
           const probe = probeMap.get(check.normalizedUrl);
           retrievedSources.push({
             url,
+            title: probe?.extractedTitle,
             institution: check.institution,
             institutionName: check.institutionName,
+            priorityRole: check.priorityRole,
             isPdf: check.isPdf || Boolean(probe?.contentType?.includes("pdf")),
             retrievalStatus: String(meta.urlRetrievalStatus ?? "URL_RETRIEVAL_STATUS_UNSPECIFIED"),
+            consultedAt: probe?.consultedAt ?? consultedAt,
             httpStatus: probe?.httpStatus ?? null,
             contentType: probe?.contentType ?? null,
             available:
               meta.urlRetrievalStatus === "URL_RETRIEVAL_STATUS_SUCCESS" ||
               Boolean(probe?.available),
+            extractedTitle: probe?.extractedTitle,
+            extractedExcerpt: probe?.extractedExcerpt?.slice(0, 600),
+            vigenciaHints: probe?.vigenciaHints,
             error: probe?.error,
             origin: "url_context",
           });
@@ -484,8 +788,10 @@ Si corresponde, invocá las herramientas locales del repositorio RAG, cómputo d
             title: chunk.web?.title,
             institution: check.institution,
             institutionName: check.institutionName,
+            priorityRole: check.priorityRole,
             isPdf: check.isPdf,
             retrievalStatus: "SEARCH_GROUNDING_CHUNK",
+            consultedAt,
             available: true,
             origin: "google_search",
           });
@@ -510,26 +816,32 @@ Si corresponde, invocá las herramientas locales del repositorio RAG, cómputo d
       const currentTokens = summarizeTokens(tokenStages);
       let finalAnswer = stage2Text;
       if (!currentTokens.budgetExceeded && (toolExecutions.length > 0 || stage2Text)) {
-        const stage3Res = await genai.models.generateContent({
-          model: GENAI_MODEL,
+        const stage3Call = await generateWithGenAiFallback(genai, {
           contents: `Consulta original: ${prompt}
+Fecha de consulta oficial: ${consultedAt}
+Prioridad aplicada: ${routingPriority === "jurisprudencia_csj_pj" ? "CSJ / Poder Judicial" : "BACN Legislación"}.
 
-Resultados de herramientas locales y RAG interno (Etapa 1):
+Resultados de herramientas locales y catálogo RAG interno (Etapa 1):
 ${JSON.stringify(toolExecutions.map((t) => ({ tool: t.toolName, data: t.data })), null, 2)}
 
 Hallazgos de fuentes oficiales recuperadas (Etapa 2):
 ${stage2Text || "Sin contenido recuperado en Etapa 2."}
 
-Redactá la respuesta final separando claramente:
-1) Análisis basado en fuentes oficiales recuperadas (indicando URL y estado).
-2) Referencias del repositorio RAG interno / herramientas de mesa (claramente diferenciadas).
-3) Recordatorio explícito de que no se afirma vigencia normativa sin verificación en Gaceta Oficial / BACN / CSJ.`,
+Extractos documentales verificados vía HTTP:
+${extractedContextBlock || "Sin extractos HTML adicionales."}
+
+Redactá la respuesta final aplicando estrictamente el formato obligatorio:
+1) Fundamentación basada en fuentes oficiales consultadas (Norma/Ley/Acordada, Disposición/Artículo, Texto cuando corresponda, Enlace oficial directo, Vigencia verificada/no verificada; y en jurisprudencia Tribunal, Sala, Acuerdo y Sentencia, Fecha, Criterio, Enlace).
+2) Referencias del índice RAG interno / herramientas de mesa (claramente diferenciadas).
+3) Si no hubo respaldo oficial verificable suficiente para afirmar una disposición, aplicá el protocolo exacto indicando que no fue posible verificarla documentalmente.`,
           config: {
             systemInstruction: OFFICIAL_SYSTEM_INSTRUCTION,
             thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
             maxOutputTokens: MAX_STAGE_OUTPUT_TOKENS,
           },
         });
+        activeGenAiModel = stage3Call.modelUsed;
+        const stage3Res = stage3Call.response;
         addStageTokens(tokenStages, "Etapa 3 · Síntesis híbrida", stage3Res.usageMetadata);
         finalAnswer = stage3Res.text ?? stage2Text;
         executionStages.push({
@@ -550,8 +862,10 @@ Redactá la respuesta final separando claramente:
       return {
         answer: finalAnswer || "No se generó contenido textual para la consulta.",
         providerUsed: "gemini-genai",
-        modelUsed: GENAI_MODEL,
+        modelUsed: activeGenAiModel,
         vigenciaWarning: VIGENCIA_WARNING,
+        consultedAt,
+        routingPriority,
         retrievedSources,
         ragDocuments: Array.from(ragMap.values()),
         rejectedUrls,
@@ -561,20 +875,24 @@ Redactá la respuesta final separando claramente:
         executionStages,
       };
     } catch (err) {
-      const msg = err instanceof Error ? err.message : String(err);
-      runDeterministicLocalTools();
+      const friendlyMsg = formatGeminiErrorSpanish(err);
+      if (toolExecutions.length === 0) {
+        runDeterministicLocalTools();
+      }
       attachProbedFallbacks();
       executionStages.push({
         stage: "Etapa Gemini (@google/genai)",
         status: "error",
-        detail: msg,
+        detail: friendlyMsg,
       });
       return {
         answer: "",
         providerUsed: "gemini-genai",
-        modelUsed: GENAI_MODEL,
-        providerError: `Error en Gemini API (@google/genai): ${msg}`,
+        modelUsed: activeGenAiModel,
+        providerError: friendlyMsg,
         vigenciaWarning: VIGENCIA_WARNING,
+        consultedAt,
+        routingPriority,
         retrievedSources,
         ragDocuments: Array.from(ragMap.values()),
         rejectedUrls,
@@ -646,7 +964,7 @@ Redactá la respuesta final separando claramente:
         ? `URLs oficiales a consultar:\n${officialChecks.map((u) => `- ${u.normalizedUrl}`).join("\n")}\n`
         : "";
     const stage2Res = await stage2Model.generateContent(
-      `${urlsLine}Priorizá fuentes de site:bacn.gov.py OR site:csj.gov.py OR site:pj.gov.py.\nConsulta: ${prompt}`,
+      `${urlsLine}Priorizá fuentes de ${routingPriority === "jurisprudencia_csj_pj" ? "site:csj.gov.py OR site:pj.gov.py" : "site:bacn.gov.py OR site:csj.gov.py OR site:pj.gov.py"}.\n${extractedContextBlock}\nConsulta: ${prompt}`,
     );
     addStageTokens(tokenStages, "Etapa 2 · URL Context + Search (Firebase AI)", stage2Res.response.usageMetadata);
 
@@ -658,14 +976,20 @@ Redactá la respuesta final separando claramente:
       const probe = probeMap.get(check.normalizedUrl);
       retrievedSources.push({
         url,
+        title: probe?.extractedTitle,
         institution: check.institution,
         institutionName: check.institutionName,
+        priorityRole: check.priorityRole,
         isPdf: check.isPdf || Boolean(probe?.contentType?.includes("pdf")),
         retrievalStatus: String(meta.urlRetrievalStatus ?? "URL_RETRIEVAL_STATUS_UNSPECIFIED"),
+        consultedAt: probe?.consultedAt ?? consultedAt,
         httpStatus: probe?.httpStatus ?? null,
         contentType: probe?.contentType ?? null,
         available:
           meta.urlRetrievalStatus === "URL_RETRIEVAL_STATUS_SUCCESS" || Boolean(probe?.available),
+        extractedTitle: probe?.extractedTitle,
+        extractedExcerpt: probe?.extractedExcerpt?.slice(0, 600),
+        vigenciaHints: probe?.vigenciaHints,
         error: probe?.error,
         origin: "url_context",
       });
@@ -686,8 +1010,10 @@ Redactá la respuesta final separando claramente:
         title: chunk.web?.title,
         institution: check.institution,
         institutionName: check.institutionName,
+        priorityRole: check.priorityRole,
         isPdf: check.isPdf,
         retrievalStatus: "SEARCH_GROUNDING_CHUNK",
+        consultedAt,
         available: true,
         origin: "google_search",
       });
@@ -712,6 +1038,8 @@ Redactá la respuesta final separando claramente:
       providerUsed: "firebase-ai-logic",
       modelUsed: FIREBASE_AI_MODEL,
       vigenciaWarning: VIGENCIA_WARNING,
+      consultedAt,
+      routingPriority,
       retrievedSources,
       ragDocuments: Array.from(ragMap.values()),
       rejectedUrls,
@@ -747,6 +1075,8 @@ Redactá la respuesta final separando claramente:
       modelUsed: FIREBASE_AI_MODEL,
       providerError: friendlyError,
       vigenciaWarning: VIGENCIA_WARNING,
+      consultedAt,
+      routingPriority,
       retrievedSources,
       ragDocuments: Array.from(ragMap.values()),
       rejectedUrls,
