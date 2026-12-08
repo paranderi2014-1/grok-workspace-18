@@ -1,6 +1,15 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { LogIn, Plus, Trash2 } from "lucide-react";
 import { Area, AreaChart, ResponsiveContainer, Tooltip } from "recharts";
 import { CASOS, type Caso } from "@/lib/lexia-data";
+import { useFirebaseAuth } from "@/lib/firebase-context";
+import {
+  createUserCase,
+  deleteUserCase,
+  subscribeUserCases,
+  updateUserCaseProgress,
+} from "@/lib/lexia-firestore";
+import { LegalChatPanel } from "@/components/lexia/legal-chat";
 
 const TABS = [
   { id: "casos", label: "Expedientes" },
@@ -36,10 +45,37 @@ const TICKER = [
 ];
 
 export function Dashboard() {
+  const { user, authReady, authBusy, signInWithGoogle } = useFirebaseAuth();
   const [tab, setTab] = useState<Tab>("casos");
+  const [userCases, setUserCases] = useState<Caso[]>([]);
   const [activeId, setActiveId] = useState(CASOS[0].id);
   const [clock, setClock] = useState("Asunción");
-  const caso = useMemo(() => CASOS.find((c) => c.id === activeId) ?? CASOS[0], [activeId]);
+  const [showNewForm, setShowNewForm] = useState(false);
+  const [savingCase, setSavingCase] = useState(false);
+  const [caseError, setCaseError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!authReady || !user) {
+      setUserCases([]);
+      return;
+    }
+    const unsubscribe = subscribeUserCases(
+      user.uid,
+      (items) => {
+        setUserCases(items);
+        setCaseError(null);
+      },
+      () => {
+        setCaseError("No se pudieron cargar sus expedientes privados.");
+      },
+    );
+    return unsubscribe;
+  }, [authReady, user]);
+
+  const userCaseIds = useMemo(() => new Set(userCases.map((c) => c.id)), [userCases]);
+  const allCases = useMemo(() => [...userCases, ...CASOS], [userCases]);
+  const caso = useMemo(() => allCases.find((c) => c.id === activeId) ?? allCases[0], [allCases, activeId]);
+  const isCustomCase = userCaseIds.has(caso.id);
 
   useEffect(() => {
     const tick = () => {
@@ -56,6 +92,71 @@ export function Dashboard() {
     return () => window.clearInterval(id);
   }, []);
 
+  async function handleCreateCase(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (!user) return;
+    const form = e.currentTarget;
+    const data = new FormData(form);
+    const titulo = String(data.get("titulo") ?? "").trim();
+    const materia = String(data.get("materia") ?? "Civil").trim();
+    const sede = String(data.get("sede") ?? "1ª Instancia · Asunción").trim();
+    const plazo = String(data.get("plazo") ?? "6 días hábiles").trim();
+    const vence = String(data.get("vence") ?? "Próximo hábil").trim();
+    const riesgoRaw = String(data.get("riesgo") ?? "Medio");
+    const riesgo: "Alto" | "Medio" | "Bajo" =
+      riesgoRaw === "Alto" || riesgoRaw === "Bajo" ? riesgoRaw : "Medio";
+    const ia = String(data.get("ia") ?? "").trim();
+
+    setSavingCase(true);
+    setCaseError(null);
+    try {
+      const newId = await createUserCase(user, {
+        materia,
+        titulo,
+        sede,
+        estado: "En trámite",
+        plazo,
+        vence,
+        riesgo,
+        avance: 20,
+        ia:
+          ia ||
+          "Expediente guardado en su cuenta privada. Verifique plazos conforme al Art. 148 CPC.",
+      });
+      form.reset();
+      setShowNewForm(false);
+      setActiveId(newId);
+      setTab("casos");
+    } catch {
+      setCaseError("No se pudo guardar el expediente. Intente nuevamente.");
+    } finally {
+      setSavingCase(false);
+    }
+  }
+
+  async function handleAdvanceCase(target: Caso) {
+    if (!user || !userCaseIds.has(target.id)) return;
+    const nextAvance = target.avance >= 100 ? 100 : Math.min(100, target.avance + 20);
+    const nextEstado = nextAvance >= 100 ? "Concluido" : "En seguimiento";
+    try {
+      await updateUserCaseProgress(user.uid, target.id, nextEstado, nextAvance);
+    } catch {
+      setCaseError("No se pudo actualizar el avance del expediente.");
+    }
+  }
+
+  async function handleDeleteCase(targetId: string) {
+    if (!user || !userCaseIds.has(targetId)) return;
+    try {
+      await deleteUserCase(user.uid, targetId);
+      if (activeId === targetId) {
+        setActiveId(CASOS[0].id);
+      }
+    } catch {
+      setCaseError("No se pudo eliminar el expediente.");
+    }
+  }
+
   return (
     <section id="plataforma" className="deck wrap">
       <div className="terminal">
@@ -65,7 +166,9 @@ export function Dashboard() {
             <i />
             <i />
           </div>
-          <span className="meta">LexIA · mesa de trabajo · simulación</span>
+          <span className="meta">
+            LexIA · mesa de trabajo · {user ? "cuenta privada" : "simulación"}
+          </span>
           <span className="terminal-clock">{clock}</span>
           <span className="live">
             <i />
@@ -98,9 +201,40 @@ export function Dashboard() {
 
         <div className="terminal-body">
           <aside className={tab === "casos" ? "pane" : "pane only-desk"}>
-            <span className="meta">Activos · {CASOS.length} en vista</span>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "0.5rem" }}>
+              <span className="meta">Activos · {allCases.length} en vista</span>
+              {user ? (
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  style={{ minHeight: "2rem", padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}
+                  onClick={() => setShowNewForm((v) => !v)}
+                >
+                  <Plus size={14} />
+                  {showNewForm ? "Cerrar" : "Nuevo"}
+                </button>
+              ) : (
+                authReady && (
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    style={{ minHeight: "2rem", padding: "0.25rem 0.65rem", fontSize: "0.75rem" }}
+                    disabled={authBusy}
+                    onClick={() => void signInWithGoogle()}
+                  >
+                    <LogIn size={14} />
+                    Guardar
+                  </button>
+                )
+              )}
+            </div>
+            {caseError ? (
+              <p className="fine" role="alert" style={{ color: "var(--danger)", marginTop: "0.5rem" }}>
+                {caseError}
+              </p>
+            ) : null}
             <div className="case-list">
-              {CASOS.map((c) => (
+              {allCases.map((c) => (
                 <button
                   key={c.id}
                   type="button"
@@ -108,12 +242,14 @@ export function Dashboard() {
                   aria-pressed={c.id === caso.id}
                   onClick={() => {
                     setActiveId(c.id);
+                    setShowNewForm(false);
                     setTab("casos");
                   }}
                 >
                   <small>
                     <i className={`pip pip-${c.riesgo.toLowerCase()}`} />
                     {c.id} · {c.materia}
+                    {userCaseIds.has(c.id) ? " · Privado" : ""}
                   </small>
                   <strong>{c.titulo}</strong>
                 </button>
@@ -121,21 +257,108 @@ export function Dashboard() {
             </div>
           </aside>
 
-          <div className={tab === "ia" ? "pane only-desk" : "pane"}>
-            {tab === "alertas" ? <Alertas /> : null}
-            {tab === "finanzas" ? <Finanzas /> : null}
-            {tab !== "alertas" && tab !== "finanzas" ? <Detalle caso={caso} /> : null}
+          <div className="pane">
+            {showNewForm && user ? (
+              <form className="form" onSubmit={handleCreateCase} style={{ gap: "0.75rem" }}>
+                <span className="meta">Nuevo expediente privado</span>
+                <div className="form-row">
+                  <label>
+                    <span className="meta">Carátula / Título</span>
+                    <input className="field" name="titulo" required maxLength={140} placeholder="Ej. Cobro ejecutivo" style={{ marginTop: 4 }} />
+                  </label>
+                  <label>
+                    <span className="meta">Materia</span>
+                    <select className="field" name="materia" defaultValue="Civil" style={{ marginTop: 4 }}>
+                      <option value="Civil">Civil</option>
+                      <option value="Laboral">Laboral</option>
+                      <option value="Comercial">Comercial</option>
+                      <option value="Penal">Penal</option>
+                      <option value="Admin.">Admin.</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="form-row">
+                  <label>
+                    <span className="meta">Sede / Juzgado</span>
+                    <input className="field" name="sede" required maxLength={140} defaultValue="1ª Instancia Civil · Asunción" style={{ marginTop: 4 }} />
+                  </label>
+                  <label>
+                    <span className="meta">Riesgo</span>
+                    <select className="field" name="riesgo" defaultValue="Medio" style={{ marginTop: 4 }}>
+                      <option value="Alto">Alto</option>
+                      <option value="Medio">Medio</option>
+                      <option value="Bajo">Bajo</option>
+                    </select>
+                  </label>
+                </div>
+                <div className="form-row">
+                  <label>
+                    <span className="meta">Plazo procesal</span>
+                    <input className="field" name="plazo" required maxLength={60} defaultValue="6 días hábiles" style={{ marginTop: 4 }} />
+                  </label>
+                  <label>
+                    <span className="meta">Vencimiento</span>
+                    <input className="field" name="vence" required maxLength={40} defaultValue="18 dic 2026" style={{ marginTop: 4 }} />
+                  </label>
+                </div>
+                <label>
+                  <span className="meta">Nota de estrategia / síntesis</span>
+                  <textarea className="area" name="ia" maxLength={1000} placeholder="Observaciones del expediente..." style={{ marginTop: 4, minHeight: "4.5rem" }} />
+                </label>
+                <button type="submit" className="btn btn-gold" disabled={savingCase}>
+                  {savingCase ? "Guardando..." : "Guardar en mi cuenta"}
+                </button>
+              </form>
+            ) : (
+              <>
+                {tab === "ia" ? <LegalChatPanel activeCase={caso} /> : null}
+                {tab === "alertas" ? <Alertas casos={allCases} /> : null}
+                {tab === "finanzas" ? <Finanzas /> : null}
+                {tab === "casos" ? (
+                  <Detalle
+                    caso={caso}
+                    isCustom={isCustomCase}
+                    onAdvance={() => void handleAdvanceCase(caso)}
+                    onDelete={() => void handleDeleteCase(caso.id)}
+                  />
+                ) : null}
+              </>
+            )}
           </div>
 
-          <aside className={tab === "ia" ? "pane" : "pane only-desk"}>
-            <div className="ia-head">IA jurídica trabajando</div>
+          <aside className="pane only-desk">
+            <div className="ia-head">IA jurídica · Fuentes oficiales</div>
             <p className="ia-body">{caso.ia}</p>
             <ul className="source-list">
               <li>BACN</li>
               <li>Corte Suprema</li>
               <li>Poder Judicial</li>
+              <li>Congreso</li>
+              <li>Gaceta Oficial</li>
             </ul>
-            <p className="fine">Orientativo. Revisión obligatoria por un abogado matriculado.</p>
+            {tab !== "ia" ? (
+              <button
+                type="button"
+                className="btn btn-gold"
+                style={{
+                  width: "100%",
+                  marginTop: "1rem",
+                  minHeight: "2.3rem",
+                  padding: "0.45rem 0.9rem",
+                  fontSize: "0.8rem",
+                }}
+                onClick={() => {
+                  setShowNewForm(false);
+                  setTab("ia");
+                }}
+              >
+                Consultar fuentes oficiales
+              </button>
+            ) : null}
+            <p className="fine">
+              Vigencia normativa no afirmada sin verificación oficial. Revisión obligatoria por
+              abogado matriculado.
+            </p>
           </aside>
         </div>
 
@@ -164,7 +387,17 @@ function Kpi({ label, value, bars }: { label: string; value: string; bars: numbe
   );
 }
 
-function Detalle({ caso }: { caso: Caso }) {
+function Detalle({
+  caso,
+  isCustom,
+  onAdvance,
+  onDelete,
+}: {
+  caso: Caso;
+  isCustom: boolean;
+  onAdvance: () => void;
+  onDelete: () => void;
+}) {
   return (
     <div>
       <span className="meta">{caso.sede}</span>
@@ -192,21 +425,42 @@ function Detalle({ caso }: { caso: Caso }) {
       </div>
       <div className="timeline">
         {caso.hitos.map((h) => (
-          <div key={h.t}>
+          <div key={`${h.t}-${h.d}`}>
             <span className="meta">{h.t}</span>
             <span>{h.d}</span>
           </div>
         ))}
       </div>
+      {isCustom ? (
+        <div style={{ display: "flex", gap: "0.5rem", marginTop: "1rem", flexWrap: "wrap" }}>
+          <button
+            type="button"
+            className="btn btn-gold"
+            style={{ minHeight: "2.25rem", padding: "0.4rem 0.9rem", fontSize: "0.8rem" }}
+            onClick={onAdvance}
+          >
+            Avanzar etapa ({caso.avance}%)
+          </button>
+          <button
+            type="button"
+            className="btn btn-ghost"
+            style={{ minHeight: "2.25rem", padding: "0.4rem 0.9rem", fontSize: "0.8rem" }}
+            onClick={onDelete}
+          >
+            <Trash2 size={14} />
+            Eliminar
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
 
-function Alertas() {
+function Alertas({ casos }: { casos: Caso[] }) {
   return (
     <div>
-      <span className="meta">Bandeja de plazos · demostración</span>
-      {CASOS.map((c) => (
+      <span className="meta">Bandeja de plazos · mesa activa</span>
+      {casos.map((c) => (
         <div className="alert-row" key={c.id}>
           <div>
             <strong>{c.titulo}</strong>

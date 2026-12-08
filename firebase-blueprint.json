@@ -1,0 +1,224 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated legal operator profile for a private LexIA Paraguay workspace.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID owning the workspace."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Display name of the legal operator."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": ["uid", "displayName", "createdAt", "updatedAt"]
+    },
+    "LegalCase": {
+      "title": "LegalCase",
+      "description": "Private legal case (expediente) tracked inside the operator workspace.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Case identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the case owner."
+        },
+        "materia": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Legal subject matter (e.g., Civil, Laboral, Comercial, Admin.)."
+        },
+        "titulo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Case title or carátula."
+        },
+        "sede": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Court or administrative venue."
+        },
+        "estado": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Current procedural status."
+        },
+        "plazo": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60,
+          "description": "Procedural term description."
+        },
+        "vence": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "description": "Target deadline label."
+        },
+        "riesgo": {
+          "type": "string",
+          "enum": ["Alto", "Medio", "Bajo"],
+          "maxLength": 10,
+          "description": "Deadline risk classification."
+        },
+        "avance": {
+          "type": "integer",
+          "description": "Progress percentage from 0 to 100."
+        },
+        "ia": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1000,
+          "description": "Orientative legal synthesis or note."
+        },
+        "hitos": {
+          "type": "array",
+          "description": "Bounded procedural milestones (max 10 items)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "materia",
+        "titulo",
+        "sede",
+        "estado",
+        "plazo",
+        "vence",
+        "riesgo",
+        "avance",
+        "ia",
+        "hitos",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DemoRequest": {
+      "title": "DemoRequest",
+      "description": "Private demo consultation request submitted by an authenticated user.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Request identifier."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the requester."
+        },
+        "nombre": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Contact person full name."
+        },
+        "estudio": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 140,
+          "description": "Law firm or role."
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "minLength": 3,
+          "maxLength": 180,
+          "description": "Contact email address (stored strictly in owner-scoped path)."
+        },
+        "mensaje": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500,
+          "description": "Firm requirements and inquiry message."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pendiente", "revisado"],
+          "maxLength": 20,
+          "description": "Request lifecycle status."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "id",
+        "ownerId",
+        "nombre",
+        "estudio",
+        "email",
+        "mensaje",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user workspace root documents."
+    },
+    "/users/{userId}/cases/{caseId}": {
+      "schema": { "$ref": "#/entities/LegalCase" },
+      "description": "Private legal cases belonging to the authenticated user."
+    },
+    "/users/{userId}/demoRequests/{requestId}": {
+      "schema": { "$ref": "#/entities/DemoRequest" },
+      "description": "Private demo requests submitted by the authenticated user."
+    }
+  }
+}

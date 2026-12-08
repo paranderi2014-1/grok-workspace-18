@@ -1,0 +1,229 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ---------------------------------------------------------
+    // Global Hardened Primitives
+    // ---------------------------------------------------------
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function hasValidUserParent(userId) {
+      return exists(/databases/$(database)/documents/users/$(userId)) &&
+        get(/databases/$(database)/documents/users/$(userId)).data.uid == request.auth.uid;
+    }
+
+    // ---------------------------------------------------------
+    // Validation Blueprints
+    // ---------------------------------------------------------
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'createdAt', 'updatedAt']) &&
+        data.uid is string && data.uid == request.auth.uid && data.uid == userId &&
+        isValidId(data.uid) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidHitosList(hitos) {
+      return hitos is list &&
+        hitos.size() <= 10 &&
+        (
+          hitos.size() == 0 ||
+          (
+            hitos[0] is map &&
+            hitos[0].keys().hasAll(['t', 'd']) &&
+            hitos[0].keys().hasOnly(['t', 'd']) &&
+            hitos[0].t is string && hitos[0].t.size() >= 1 && hitos[0].t.size() <= 40 &&
+            hitos[0].d is string && hitos[0].d.size() >= 1 && hitos[0].d.size() <= 140
+          )
+        );
+    }
+
+    function isValidLegalCase(data, userId, caseId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'materia', 'titulo', 'sede', 'estado',
+          'plazo', 'vence', 'riesgo', 'avance', 'ia', 'hitos',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'materia', 'titulo', 'sede', 'estado',
+          'plazo', 'vence', 'riesgo', 'avance', 'ia', 'hitos',
+          'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == caseId && data.id.size() >= 1 && data.id.size() <= 40 &&
+        isValidId(data.id) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.materia is string && data.materia.size() >= 1 && data.materia.size() <= 40 &&
+        data.titulo is string && data.titulo.size() >= 1 && data.titulo.size() <= 140 &&
+        data.sede is string && data.sede.size() >= 1 && data.sede.size() <= 140 &&
+        data.estado is string && data.estado.size() >= 1 && data.estado.size() <= 60 &&
+        data.plazo is string && data.plazo.size() >= 1 && data.plazo.size() <= 60 &&
+        data.vence is string && data.vence.size() >= 1 && data.vence.size() <= 40 &&
+        data.riesgo is string && data.riesgo.size() <= 10 && data.riesgo in ['Alto', 'Medio', 'Bajo'] &&
+        data.avance is int && data.avance >= 0 && data.avance <= 100 &&
+        data.ia is string && data.ia.size() >= 1 && data.ia.size() <= 1000 &&
+        isValidHitosList(data.hitos) &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDemoRequest(data, userId, requestId) {
+      return data.keys().hasAll([
+          'id', 'ownerId', 'nombre', 'estudio', 'email', 'mensaje',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'id', 'ownerId', 'nombre', 'estudio', 'email', 'mensaje',
+          'status', 'createdAt', 'updatedAt'
+        ]) &&
+        data.id is string && data.id == requestId && data.id.size() >= 1 && data.id.size() <= 64 &&
+        isValidId(data.id) &&
+        data.ownerId is string && data.ownerId == request.auth.uid && data.ownerId == userId &&
+        isValidId(data.ownerId) &&
+        data.nombre is string && data.nombre.size() >= 1 && data.nombre.size() <= 120 &&
+        data.estudio is string && data.estudio.size() >= 1 && data.estudio.size() <= 140 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 180 &&
+        data.mensaje is string && data.mensaje.size() >= 1 && data.mensaje.size() <= 1500 &&
+        data.status is string && data.status.size() <= 20 && data.status in ['pendiente', 'revisado'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    // ---------------------------------------------------------
+    // Collection Rules
+    // ---------------------------------------------------------
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isVerified() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerified() &&
+        isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'updatedAt']) &&
+        incoming().uid == existing().uid &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time;
+
+      allow delete: if false;
+
+      match /cases/{caseId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(caseId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(caseId) &&
+          isValidLegalCase(incoming(), userId, caseId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidUserParent(userId);
+
+        allow update: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(caseId) &&
+          isValidLegalCase(incoming(), userId, caseId) &&
+          hasValidUserParent(userId) &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action: Edit case progress/details
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'materia', 'titulo', 'sede', 'estado', 'plazo', 'vence',
+              'riesgo', 'avance', 'ia', 'hitos', 'updatedAt'
+            ]) ||
+            // Action: Update status/progress only
+            incoming().diff(existing()).affectedKeys().hasOnly(['estado', 'avance', 'updatedAt'])
+          );
+
+        allow delete: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(caseId) &&
+          hasValidUserParent(userId);
+      }
+
+      match /demoRequests/{requestId} {
+        allow get: if isOwner(userId) && isValidId(userId) && isValidId(requestId);
+        allow list: if isOwner(userId) && resource.data.ownerId == request.auth.uid;
+
+        allow create: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(requestId) &&
+          isValidDemoRequest(incoming(), userId, requestId) &&
+          incoming().status == 'pendiente' &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time &&
+          hasValidUserParent(userId);
+
+        allow update: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(requestId) &&
+          isValidDemoRequest(incoming(), userId, requestId) &&
+          hasValidUserParent(userId) &&
+          existing().status != 'revisado' &&
+          incoming().id == existing().id &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            // Action: Mark as reviewed
+            (incoming().status == 'revisado' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt'])) ||
+            // Action: Edit pending message
+            (incoming().status == 'pendiente' &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['nombre', 'estudio', 'email', 'mensaje', 'updatedAt']))
+          );
+
+        allow delete: if isVerified() &&
+          isOwner(userId) &&
+          isValidId(userId) &&
+          isValidId(requestId) &&
+          hasValidUserParent(userId);
+      }
+    }
+  }
+}

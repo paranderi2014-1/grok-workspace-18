@@ -1,6 +1,12 @@
-import { useState, type FormEvent } from "react";
-import { Mail, MapPin, MessageCircle, Phone, Shield } from "lucide-react";
+import { useEffect, useState, type FormEvent } from "react";
+import { LogIn, Mail, MapPin, MessageCircle, Phone, Shield } from "lucide-react";
 import { QUOTES } from "@/lib/lexia-data";
+import { useFirebaseAuth } from "@/lib/firebase-context";
+import {
+  createDemoRequest,
+  listUserDemoRequests,
+  type SavedDemoRequest,
+} from "@/lib/lexia-firestore";
 
 export function About() {
   return (
@@ -99,18 +105,55 @@ export function Testimonials() {
 }
 
 export function Contact() {
+  const { user, authReady, authBusy, signInWithGoogle } = useFirebaseAuth();
   const [sent, setSent] = useState(false);
+  const [savedNotice, setSavedNotice] = useState<string | null>(null);
+  const [submitting, setSubmitting] = useState(false);
+  const [savedRequests, setSavedRequests] = useState<SavedDemoRequest[]>([]);
 
-  function onSubmit(e: FormEvent<HTMLFormElement>) {
+  useEffect(() => {
+    if (!authReady || !user) {
+      setSavedRequests([]);
+      return;
+    }
+    let active = true;
+    void listUserDemoRequests(user.uid)
+      .then((items) => {
+        if (active) setSavedRequests(items);
+      })
+      .catch((err) => {
+        console.error("Failed to fetch demo requests:", err);
+      });
+    return () => {
+      active = false;
+    };
+  }, [authReady, user]);
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const data = new FormData(e.currentTarget);
+    const form = e.currentTarget;
+    const data = new FormData(form);
     const nombre = String(data.get("nombre") ?? "").trim();
     const estudio = String(data.get("estudio") ?? "").trim();
     const email = String(data.get("email") ?? "").trim();
     const mensaje = String(data.get("mensaje") ?? "").trim();
+
+    setSubmitting(true);
+    setSavedNotice(null);
+    if (user) {
+      try {
+        const created = await createDemoRequest(user, { nombre, estudio, email, mensaje });
+        setSavedRequests((prev) => [created, ...prev.slice(0, 9)]);
+        setSavedNotice("Solicitud guardada en su cuenta privada.");
+      } catch {
+        setSavedNotice("No se pudo guardar en su cuenta, pero puede enviarla por WhatsApp.");
+      }
+    }
+
     const text = `Hola, soy ${nombre} (${estudio}). Quiero una demo privada de LexIA Paraguay.\nEmail: ${email}\n${mensaje}`;
     const url = `https://wa.me/595983649896?text=${encodeURIComponent(text)}`;
     setSent(true);
+    setSubmitting(false);
     window.open(url, "_blank", "noopener,noreferrer");
   }
 
@@ -156,35 +199,84 @@ export function Contact() {
           <div className="form-row">
             <label>
               <span className="meta">Nombre</span>
-              <input className="field" name="nombre" required autoComplete="name" style={{ marginTop: 6 }} />
+              <input
+                className="field"
+                name="nombre"
+                required
+                maxLength={120}
+                autoComplete="name"
+                defaultValue={user?.displayName ?? ""}
+                style={{ marginTop: 6 }}
+              />
             </label>
             <label>
               <span className="meta">Estudio o cargo</span>
-              <input className="field" name="estudio" required style={{ marginTop: 6 }} />
+              <input className="field" name="estudio" required maxLength={140} style={{ marginTop: 6 }} />
             </label>
           </div>
           <label>
             <span className="meta">Email</span>
-            <input className="field" type="email" name="email" required autoComplete="email" style={{ marginTop: 6 }} />
+            <input
+              className="field"
+              type="email"
+              name="email"
+              required
+              maxLength={180}
+              autoComplete="email"
+              defaultValue={user?.email ?? ""}
+              style={{ marginTop: 6 }}
+            />
           </label>
           <label>
             <span className="meta">Qué necesita el estudio</span>
-            <textarea className="area" name="mensaje" required style={{ marginTop: 6 }} />
+            <textarea className="area" name="mensaje" required maxLength={1500} style={{ marginTop: 6 }} />
           </label>
-          <button type="submit" className="btn btn-gold">
-            Solicitar demo privada
+          <button type="submit" className="btn btn-gold" disabled={submitting}>
+            {submitting ? "Enviando..." : "Solicitar demo privada"}
           </button>
           <a className="btn btn-wa" href="https://wa.me/595983649896" target="_blank" rel="noreferrer">
             <MessageCircle size={18} />
             Escribir por WhatsApp
           </a>
+          {!user && authReady ? (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={authBusy}
+              onClick={() => void signInWithGoogle()}
+            >
+              <LogIn size={16} />
+              Iniciar sesión con Google para guardar en su cuenta
+            </button>
+          ) : null}
+          {savedNotice ? (
+            <p className="fine" role="status">
+              {savedNotice}
+            </p>
+          ) : null}
           {sent ? (
             <p className="fine" role="status">
               Se abrió WhatsApp con su solicitud. Si el navegador lo bloqueó, use el botón verde.
             </p>
           ) : (
-            <p className="fine">La solicitud se envía por WhatsApp al responsable de la plataforma.</p>
+            <p className="fine">
+              {user
+                ? "La solicitud se guarda en su cuenta privada y se abre en WhatsApp."
+                : "La solicitud se envía por WhatsApp al responsable de la plataforma."}
+            </p>
           )}
+          {savedRequests.length > 0 ? (
+            <div style={{ marginTop: "0.75rem", paddingTop: "0.75rem", borderTop: "1px solid var(--line)" }}>
+              <span className="meta">Sus solicitudes guardadas ({savedRequests.length})</span>
+              <ul className="list" style={{ marginTop: "0.5rem" }}>
+                {savedRequests.slice(0, 3).map((req) => (
+                  <li key={req.id}>
+                    <strong>{req.estudio}</strong> — {req.status}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </form>
       </div>
     </section>

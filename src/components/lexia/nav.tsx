@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Menu, Moon, Scale, Sun, X } from "lucide-react";
+import { LogIn, LogOut, Menu, Moon, Scale, Sun, X } from "lucide-react";
+import { useFirebaseAuth } from "@/lib/firebase-context";
 
 const LINKS = [
   { href: "#plataforma", label: "Plataforma" },
@@ -23,6 +24,7 @@ function toggleTheme() {
 export function Nav() {
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const { user, authReady, authBusy, signInWithGoogle, signOutUser } = useFirebaseAuth();
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 12);
@@ -30,6 +32,8 @@ export function Nav() {
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
+
+  const shortName = user?.displayName?.split(" ")[0] || user?.email?.split("@")[0] || "Cuenta";
 
   return (
     <header className={scrolled ? "nav-bar nav-scrolled" : "nav-bar"}>
@@ -57,6 +61,29 @@ export function Nav() {
             <Sun className="icon-sun" size={18} />
             <Moon className="icon-moon" size={18} />
           </button>
+          {authReady &&
+            (user ? (
+              <button
+                type="button"
+                className="btn btn-ghost only-desk"
+                disabled={authBusy}
+                onClick={() => void signOutUser()}
+                title={user.email ?? undefined}
+              >
+                <LogOut size={15} />
+                {shortName}
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="btn btn-ghost only-desk"
+                disabled={authBusy}
+                onClick={() => void signInWithGoogle()}
+              >
+                <LogIn size={15} />
+                Acceder
+              </button>
+            ))}
           <a href="#contacto" className="btn btn-gold only-desk">
             Solicitar demo
           </a>
@@ -77,6 +104,34 @@ export function Nav() {
             {l.label}
           </a>
         ))}
+        {authReady &&
+          (user ? (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={authBusy}
+              onClick={() => {
+                setOpen(false);
+                void signOutUser();
+              }}
+            >
+              <LogOut size={15} />
+              Cerrar sesión ({shortName})
+            </button>
+          ) : (
+            <button
+              type="button"
+              className="btn btn-ghost"
+              disabled={authBusy}
+              onClick={() => {
+                setOpen(false);
+                void signInWithGoogle();
+              }}
+            >
+              <LogIn size={15} />
+              Iniciar sesión con Google
+            </button>
+          ))}
         <a href="#contacto" className="btn btn-gold" onClick={() => setOpen(false)}>
           Solicitar demo
         </a>

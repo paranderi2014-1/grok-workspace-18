@@ -1,5 +1,6 @@
 import { createRootRoute, HeadContent, Outlet, Scripts } from "@tanstack/react-router";
 import { AuthProvider } from "@/lib/auth/provider";
+import { FirebaseErrorBoundary, FirebaseProvider } from "@/lib/firebase-context";
 import { PreviewHostBridge } from "@/components/preview-host-bridge";
 import appCss from "../styles.css?url";
 
@@ -42,7 +43,11 @@ export const Route = createRootRoute({
       <body>
         <PreviewHostBridge />
         <AuthProvider>
-          <Outlet />
+          <FirebaseProvider>
+            <FirebaseErrorBoundary>
+              <Outlet />
+            </FirebaseErrorBoundary>
+          </FirebaseProvider>
         </AuthProvider>
         <Scripts />
       </body>
